@@ -42,10 +42,12 @@ const fileChanges = (files: TransferDocument[]) => files.map(d => change("Transf
 export async function appendTransferDocuments(tx: Transaction, id: string, docs: TransferDocument[], actor: string) {
   const [row] = await tx.select().from(shareTransfersTable).where(eq(shareTransfersTable.id, id)).for("update");
   if (!row) throw new CertificateError(404, "Transfer not found.");
+  if (row.recordKind === "imported") throw new CertificateError(400, "Imported historical evidence is read-only. Its original source file is retained with its import run.");
   const { all, added } = mergeTransferDocuments(row.attachments, docs);
   if (!added.length) return row;
   const [saved] = await tx.update(shareTransfersTable).set({ attachments: all }).where(eq(shareTransfersTable.id, id)).returning();
-  for (const [shareholderId, name] of [[row.originatorId, row.originatorName], [row.recipientId, row.recipientName]]) {
+  for (const [shareholderId, name] of [[row.originatorId, row.originatorName], [row.recipientId, row.recipientName]] as const) {
+    if (!shareholderId) continue;
     await recordActivity(tx, { shareholderId, name, actor, action: `Supporting files added to transfer ${row.sourceCertificateId} → ${row.recipientCertificateId}`,
       changes: fileChanges(added) });
   }

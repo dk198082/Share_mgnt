@@ -43,6 +43,7 @@ app.use(authMiddleware);
 app.use("/api", requireEditorForWrites);
 // XLSX bytes exist transiently in this bounded request only, never in logs or DB.
 app.use("/api/settings/data-import/analyze", requireEmployee, requireImportUpload, express.json({ limit: "8mb" }));
+app.use("/api/settings/transfer-history-import/analyze", requireEmployee, requireImportUpload, express.json({ limit: "8mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use((req, res, next) => {
@@ -84,11 +85,11 @@ if (staticDir) {
 }
 
 app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  if (req.path === "/api/settings/data-import/analyze") {
+  if (["/api/settings/data-import/analyze", "/api/settings/transfer-history-import/analyze"].includes(req.path)) {
     const bodyError = err as { type?: string };
     if (bodyError.type === "entity.too.large" || bodyError.type === "entity.parse.failed") {
       res.status(bodyError.type === "entity.too.large" ? 413 : 400).json({
-        error: "Invalid import request or upload exceeds the supported size. Choose standard XLSX files totaling at most 5 MB.",
+        error: "Invalid import request or upload exceeds the supported size. Choose supported import files totaling at most 5 MB.",
       });
       return;
     }

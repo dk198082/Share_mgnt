@@ -1,5 +1,5 @@
 import { db, legacyImportRunsTable, shareholdersTable, certificatesTable, certificateCountersTable, shareTransfersTable } from "@workspace/db";
-import { desc, eq, inArray, or, sql } from "drizzle-orm";
+import { desc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { AnalyzeLegacyImportResponse, type LegacyImportIssue, type LegacyImportSource } from "@workspace/api-zod";
 import { CertificateError, type Transaction } from "../certificates";
 import { auditContext, change, recordActivity } from "../audit";
@@ -91,7 +91,7 @@ export async function stageImport(files: SourceFile[], actor: Actor) {
 }
 export async function listImports(actor: Actor) {
   requireImportAccess(actor);
-  return (await db.select().from(legacyImportRunsTable).orderBy(desc(legacyImportRunsTable.createdAt)).limit(50)).map(present);
+  return (await db.select().from(legacyImportRunsTable).where(like(legacyImportRunsTable.id, "legacy-import-%")).orderBy(desc(legacyImportRunsTable.createdAt)).limit(50)).map(present);
 }
 
 /** Add-only, single atomic promotion. No live issuance or transfer workflow is
@@ -149,7 +149,8 @@ export async function commitImport(id: string, actor: Actor, acknowledgeWarnings
     for (const transfer of plan.transfers) {
       const { legacyId, ...values } = transfer;
       await tx.insert(shareTransfersTable).values({
-        ...values, requestId: `${prefix}:transfer:${digest(legacyId)}`,
+        ...values, sourceCertificateLinkId: values.sourceCertificateId, recipientCertificateLinkId: values.recipientCertificateId,
+        requestId: `${prefix}:transfer:${digest(legacyId)}`,
         requestFingerprint: digest(JSON.stringify(transfer)), recordedBy: "legacy-import:historical-actor-unknown",
       });
       for (const holderId of [transfer.originatorId, transfer.recipientId]) await recordActivity(tx, {

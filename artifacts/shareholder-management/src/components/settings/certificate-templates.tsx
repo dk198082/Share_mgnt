@@ -8,6 +8,7 @@ import { useUploader, validateFile } from '@/lib/upload';
 import { errMsg } from '@/lib/format';
 import { PdfButton } from '@/components/certificate-pdfs';
 import { useCanWrite } from '@/lib/authorization';
+import { CertificateCounterSettings } from './certificate-counter-settings';
 
 export function CertificateTemplatesPanel() {
   const canWrite = useCanWrite();
@@ -47,6 +48,7 @@ export function CertificateTemplatesPanel() {
         </section>;
       })}
     </div>}
+    <CertificateCounterSettings canWrite={canWrite} />
     {!canWrite && <p className="text-sm text-muted-foreground">Read-only access. Uploading certificate templates requires the Shareholder Management Read / Write entitlement.</p>}
     <details className="rounded-md border border-border p-4 text-xs text-muted-foreground"><summary className="cursor-pointer font-medium text-foreground">Editable PDF field requirements</summary><p className="mt-3">PDF only, up to 10 MB and 10 pages. Clear all form values first. Use standard text fields named certificateId, quantity, holderName (or certificateIntro), issueDate (or witnessText), signature1 and signer1Name. Optional shareClass, signature2 and signer2Name are supported; additional approved signers receive an appendix. Download the supplied blank templates as a starting point. Keep each class's legal terms in its own template.</p></details>
     {!!templates.data?.some(t => !t.active) && <section className="space-y-3"><h3 className="font-display text-lg">Retained earlier versions</h3>{templates.data.filter(t => !t.active).map(t => <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-3 text-sm"><span>{t.shareClass} · {t.name} · {new Date(t.createdAt).toLocaleString()}</span><PdfButton path={`/settings/certificate-templates/${t.id}/pdf`} filename={`${t.shareClass}-earlier-blank.pdf`} label="View earlier version" /></div>)}</section>}

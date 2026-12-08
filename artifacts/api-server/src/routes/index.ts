@@ -12,6 +12,7 @@ import reportsRouter from "./reports";
 import certificateDocumentsRouter from "./certificate-documents";
 import legacyImportRouter from "./legacy-import";
 import certificateCountersRouter from "./certificate-counters";
+import historyImportRouter from "./history-import";
 
 const router: IRouter = Router();
 
@@ -23,6 +24,7 @@ router.use(certificateCountersRouter);
 router.use(shareholdersRouter);
 router.use(historyRouter);
 router.use(legacyImportRouter);
+router.use(historyImportRouter);
 router.use(settingsRouter);
 router.use(directoriesRouter);
 router.use(certificatesRouter);

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { activityTable, certificatesTable, shareholdersTable, shareTransfersTable, type ShareTransferRow } from "@workspace/db";
 import { CertificateError, issueCertificateInTransaction, remainingShares, type Transaction } from "./certificates";
 import { change, profileChanges, recordActivity } from "./audit";
@@ -18,6 +18,12 @@ export type TransferInput = {
 };
 export function transferSources(row: { sourceCertificateId: string; quantity: number; sources?: { certificateId: string; quantity: number }[] | null }) {
   return row.sources?.length ? row.sources : [{ certificateId: row.sourceCertificateId, quantity: row.quantity }];
+}
+export function isLedgerTransfer<T extends { recordKind?: string; originatorId: string | null; recipientId: string | null; shareClass: string | null }>(
+  row: T,
+): row is T & { originatorId: string; recipientId: string; shareClass: "Common" | "Preferred" } {
+  return row.recordKind !== "imported" && row.originatorId !== null && row.recipientId !== null &&
+    (row.shareClass === "Common" || row.shareClass === "Preferred");
 }
 export function inputSources(certificateId: string, input: TransferInput) {
   const sources = input.sources ?? [{ certificateId, quantity: input.quantity }];
@@ -46,14 +52,18 @@ export async function lockTransferSources(tx: Transaction, originatorId: string,
     if (row.vestingSchedule !== source.vestingSchedule) throw new CertificateError(400, "Source certificates must have the same vesting schedule to consolidate without changing their terms.");
     if (allocation.quantity > remainingShares(row)) throw new CertificateError(409, `Only ${remainingShares(row)} shares remain on ${row.id}. Refresh and review the batch.`);
     if (row.issueDate && input.transferDate < row.issueDate) throw new CertificateError(400, `Transfer date cannot precede the issue date of ${row.id}.`);
-    const [incoming] = await tx.select().from(shareTransfersTable).where(eq(shareTransfersTable.recipientCertificateId, row.id));
+    const [incoming] = await tx.select().from(shareTransfersTable).where(and(eq(shareTransfersTable.recordKind, "ledger"), eq(shareTransfersTable.recipientCertificateId, row.id)));
     if (incoming && input.transferDate < incoming.transferDate) throw new CertificateError(400, `Transfer date cannot precede receipt of ${row.id}.`);
   }
   return { source, rows, allocations };
 }
 export function presentTransfer(row: ShareTransferRow) {
-  const { requestId: _key, requestFingerprint: _fingerprint, recordedBy: _actor, ...record } = row;
-  return { ...record, createdAt: row.createdAt.toISOString() };
+  const { requestId: _key, requestFingerprint: _fingerprint, recordedBy: _actor,
+    ledgerSourceCertificateId: _ledgerSource, ledgerRecipientCertificateId: _ledgerRecipient, ...record } = row;
+  return { ...record,
+    sourceCertificateLinkId: row.sourceCertificateLinkId ?? (row.recordKind === "ledger" ? row.sourceCertificateId : null),
+    recipientCertificateLinkId: row.recipientCertificateLinkId ?? (row.recordKind === "ledger" ? row.recipientCertificateId : null),
+    createdAt: row.createdAt.toISOString() };
 }
 export function validateTransferInput(originatorId: string, input: TransferInput) {
   if (Boolean(input.recipientId) === Boolean(input.newRecipient)) throw new CertificateError(400, "Choose an existing recipient or add a new recipient, not both.");
@@ -115,7 +125,8 @@ export async function transferInTransaction(tx: Transaction, originatorId: strin
     }).where(eq(certificatesTable.id, row.id));
   }
   const [transfer] = await tx.insert(shareTransfersTable).values({
-    id: randomUUID(), sourceCertificateId: source.id, sources: input.sources ? allocations : null, recipientCertificateId: issued.id,
+    id: randomUUID(), sourceCertificateId: source.id, sourceCertificateLinkId: source.id,
+    sources: input.sources ? allocations : null, recipientCertificateId: issued.id, recipientCertificateLinkId: issued.id,
     originatorId, recipientId,
     originatorName: String(originator.data.name), recipientName: String(recipient.data.name),
     shareClass: source.shareClass, quantity: input.quantity, transferDate: input.transferDate,

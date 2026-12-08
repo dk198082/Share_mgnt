@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, shareholdersTable, certificatesTable, shareTransfersTable } from "@workspace/db";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { ExportShareholderReportBody } from "@workspace/api-zod";
 import { requireEmployee } from "../middlewares/employee";
 import { auditContext } from "../lib/audit";
@@ -26,7 +26,7 @@ router.post("/reports/:reportType/export", async (req, res, next) => {
       const [holders, certificates, transfers] = await Promise.all([
         tx.select({ id: shareholdersTable.id, data: shareholdersTable.data, ssnLast4: shareholdersTable.ssnLast4 }).from(shareholdersTable),
         tx.select().from(certificatesTable),
-        tx.select().from(shareTransfersTable),
+        tx.select().from(shareTransfersTable).where(eq(shareTransfersTable.recordKind, "ledger")),
       ]);
       return { holders, certificates, transfers };
     });

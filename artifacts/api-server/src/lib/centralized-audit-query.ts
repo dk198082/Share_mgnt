@@ -4,7 +4,8 @@ import { sql } from "drizzle-orm";
 const administrationEvents = sql`
   SELECT 'administration:' || id AS key, id, actor_id, actor_name, action,
     target_id, outcome, changes, detail, created_at, completed_at,
-    'administration'::text AS source, 'administration'::text AS category,
+    'administration'::text AS source,
+    CASE WHEN action = 'Historical transfer recorded (unlinked)' THEN 'transfers' ELSE 'administration' END AS category,
     NULL::text AS shareholder_id, NULL::text AS shareholder_name,
     true AS detailed
   FROM settings_audit
@@ -68,10 +69,9 @@ export function auditPageQuery({ cursor, category, search: input, from, to }: Au
       WHERE ${categoryFilter} AND ${searchFilter} AND ${fromFilter} AND ${toFilter} AND ${cursorFilter}
       ORDER BY created_at DESC, key DESC LIMIT 51)
   `;
-  // The action-derived shareholder CASE can never be "administration", but the
-  // planner does not infer that. Exclude the impossible source explicitly rather
-  // than scanning it just to return zero matches.
+  // Fully unlinked history is audited without inventing a shareholder.
   const projections = category === "administration" ? [administrationEvents]
+    : category === "transfers" ? [administrationEvents, shareholderEvents]
     : category && category !== "all" ? [shareholderEvents]
     : [administrationEvents, shareholderEvents];
   return sql`

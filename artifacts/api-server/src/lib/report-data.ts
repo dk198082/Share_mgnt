@@ -1,5 +1,5 @@
 import type { CertificateRow, ShareTransferRow, ShareholderRow } from "@workspace/db";
-import { transferSources } from "./transfers";
+import { transferSources, isLedgerTransfer } from "./transfers";
 import { shareUnits, sumShares } from "@workspace/share-quantities";
 
 export const reportTypes = ["detailed-cap-table", "shareholder-information", "shareholder-transactions"] as const;
@@ -51,6 +51,8 @@ export function buildReport(
   generatedBy: string,
   generatedAt = new Date(),
 ): Report {
+  // Imported evidence shares the history store, but is never a second ledger movement.
+  source = { ...source, transfers: source.transfers.filter(t => t.recordKind !== "imported") };
   const today = generatedAt.toISOString().slice(0, 10);
   const date = input.asOfDate ?? today;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T00:00:00Z`)) ||
@@ -116,7 +118,7 @@ export function buildReport(
   const certificates = source.certificates.filter(c => !c.issueDate || c.issueDate <= date)
     .sort((a, b) => a.sequenceNumber - b.sequenceNumber || a.id.localeCompare(b.id));
   const included = new Set(certificates.map(c => c.id));
-  const transfers = source.transfers.filter(t => t.transferDate <= date && transferSources(t).every(s => included.has(s.certificateId)));
+  const transfers = source.transfers.filter(isLedgerTransfer).filter(t => t.transferDate <= date && transferSources(t).every(s => included.has(s.certificateId)));
   if (relevantCertificates.some(c => !c.issueDate))
     notes.push("Undated issuances are included in today's balances; their effective timing is unknown. The transaction report lists these as undated opening issues, not as dated grants.");
   if (relevantCertificates.some(c => c.status === "Cancelled"))

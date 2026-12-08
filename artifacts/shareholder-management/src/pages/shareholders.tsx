@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageHeader } from '@/components/shell';
-import { fileUrl, fmtDate, initials, nf, totalShares } from '@/lib/format';
+import { fileUrl, fmtDate, initials, nf, sharesByClass, totalShares } from '@/lib/format';
 import { useCanWrite } from '@/lib/authorization';
 
 const ALL = '__all';
@@ -111,7 +111,9 @@ export default function Shareholders() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map((s) => (
+                {filtered.map((s) => {
+                  const classHoldings = sharesByClass(s.shares);
+                  return (
                   <tr
                     key={s.id}
                     onClick={() => setLocation(`/shareholders/${s.id}`)}
@@ -137,20 +139,30 @@ export default function Shareholders() {
                     <td className="px-4 py-3">{s.familyLine || <span className="text-muted-foreground">—</span>}</td>
                     <td className="px-4 py-3 font-mono text-xs">{s.generationNumber || '—'}</td>
                     <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {[...new Set(s.shares.map((h) => h.shareClass))].map((c) => (
-                          <span key={c} className="rounded-sm border border-border px-1.5 py-px text-[11px]">{c}</span>
+                      <div className="flex flex-col items-start gap-1">
+                        {classHoldings.map(({ shareClass }) => (
+                          <span key={shareClass} className="h-6 rounded-sm border border-border px-1.5 text-[11px] leading-6">{shareClass}</span>
                         ))}
                         {s.shares.length === 0 && <span className="text-muted-foreground">—</span>}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tnum">{nf.format(totalShares(s.shares))}</td>
+                    <td className="px-4 py-3 text-right font-mono tnum">
+                      <div className="flex flex-col gap-1" data-testid={`text-shares-${s.id}`}>
+                        {classHoldings.map(({ shareClass, quantity }) => (
+                          <div key={shareClass} className="h-6 leading-6" aria-label={`${shareClass}: ${nf.format(quantity)} shares`}>
+                            {nf.format(quantity)}
+                          </div>
+                        ))}
+                        {classHoldings.length === 0 && <span>0</span>}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-center">
                       {s.documents.length ? <span className="inline-flex items-center gap-1 text-xs"><FileText className="h-3.5 w-3.5 text-muted-foreground" />{s.documents.length}</span> : <span className="text-muted-foreground">—</span>}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{fmtDate(s.updatedAt)}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -7,6 +7,7 @@ import { SharePricesPanel } from '@/components/settings/share-prices';
 import { SignoffsPanel } from '@/components/settings/signoffs';
 import { SettingsAuditPanel } from '@/components/settings/audit-log';
 import { DataImportPanel } from '@/components/settings/data-import';
+import { HistoricalTransferImportPanel } from '@/components/settings/historical-transfer-import';
 import { CertificateTemplatesPanel } from '@/components/settings/certificate-templates';
 
 const TABS = [
@@ -40,7 +41,15 @@ export default function Settings() {
         </div>
       </div>
       <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="rise px-6 py-8 md:px-10" key={tab}>
-        {tab === 'prices' ? <SharePricesPanel /> : tab === 'signoffs' ? <SignoffsPanel /> : tab === 'certificates' ? <CertificateTemplatesPanel /> : tab === 'import' ? <DataImportPanel /> : <SettingsAuditPanel />}
+        {tab === 'prices' ? <SharePricesPanel /> : tab === 'signoffs' ? <SignoffsPanel /> : tab === 'certificates' ? <CertificateTemplatesPanel /> : tab === 'import' ? (
+          <div className="space-y-10">
+            <HistoricalTransferImportPanel />
+            <details className="rounded-lg border border-border p-5">
+              <summary className="cursor-pointer font-display text-xl">Initial shareholder and certificate import</summary>
+              <div className="mt-6"><DataImportPanel /></div>
+            </details>
+          </div>
+        ) : <SettingsAuditPanel />}
       </div>
     </div>
   );

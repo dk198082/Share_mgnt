@@ -22,15 +22,18 @@ import { useCanWrite } from '@/lib/authorization';
 type Row = {
   key: string; href: string; status: 'Completed' | 'Pending' | 'Rejected';
   date: string; recorded: string; shareClass: string; quantity: number;
-  fromId: string; fromName: string; toId: string | null; toName: string;
+  fromId: string | null; fromName: string; toId: string | null; toName: string;
   source: string; dest: string | null; reason: string; files: number;
+  imported?: boolean; legacyId?: string | null; linkStatus?: string;
 };
 
 const fromTransfer = (t: ShareTransfer): Row => ({
   key: `t-${t.id}`, href: `/transfers/${t.id}`, status: 'Completed', date: t.transferDate, recorded: t.createdAt,
-  shareClass: t.shareClass, quantity: t.quantity, fromId: t.originatorId, fromName: t.originatorName,
+  shareClass: t.shareClass ?? 'Unknown', quantity: t.quantity, fromId: t.originatorId, fromName: t.originatorName || 'Name not supplied',
   toId: t.recipientId, toName: t.recipientName, source: sourceLabel(t.sourceCertificateId, t.sources), dest: t.recipientCertificateId,
   reason: t.reason, files: t.attachments?.length ?? 0,
+  imported: t.recordKind === 'imported', legacyId: t.legacyTransferId,
+  linkStatus: t.sourceCertificateLinkId && t.recipientCertificateLinkId ? 'Linked' : t.sourceCertificateLinkId || t.recipientCertificateLinkId ? 'Partially linked' : 'Unlinked',
 });
 const fromRequest = (r: TransferRequest): Row => ({
   key: `r-${r.id}`, href: r.completedTransferId ? `/transfers/${r.completedTransferId}` : `/sign-off-requests/${r.id}`,
@@ -68,7 +71,7 @@ function TransferHistory() {
 
   const holders = useMemo(() => {
     const m = new Map<string, string>();
-    rows.forEach((r) => { m.set(r.fromId, r.fromName); if (r.toId) m.set(r.toId, r.toName); });
+    rows.forEach((r) => { if (r.fromId) m.set(r.fromId, r.fromName); if (r.toId) m.set(r.toId, r.toName); });
     return [...m].sort((a, b) => a[1].localeCompare(b[1]));
   }, [rows]);
 
@@ -80,7 +83,7 @@ function TransferHistory() {
     if (start && r.date.slice(0, 10) < start) return false;
     if (end && r.date.slice(0, 10) > end) return false;
     const s = q.trim().toLowerCase();
-    return !s || [r.source, r.dest ?? '', r.fromName, r.toName, r.reason].some((v) => v.toLowerCase().includes(s));
+    return !s || [r.source, r.dest ?? '', r.fromName, r.toName, r.reason, r.legacyId ?? ''].some((v) => v.toLowerCase().includes(s));
   });
 
   const loading = transfers.isLoading || requests.isLoading;
@@ -94,7 +97,7 @@ function TransferHistory() {
       <div className="space-y-4 px-4 py-6 md:px-10">
         <ul className="w-full list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Company-wide transfers, including requests awaiting all configured sign-offs.</li>
-          <li>Only completed transfers moved shares.</li>
+          <li>One history list includes application transfers and imported history. Importing old records does not change current balances.</li>
           <li>CEO and CFO signatures on older requests are kept as historical record.</li>
         </ul>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -105,7 +108,7 @@ function TransferHistory() {
           <Select value={status} onValueChange={setStatus}><SelectTrigger data-testid="select-filter-status"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="all">All statuses</SelectItem><SelectItem value="Completed">Completed</SelectItem><SelectItem value="Pending">Pending</SelectItem><SelectItem value="Rejected">Rejected</SelectItem></SelectContent></Select>
           <Select value={cls} onValueChange={setCls}><SelectTrigger data-testid="select-filter-class"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="all">All classes</SelectItem><SelectItem value="Common">Common</SelectItem><SelectItem value="Preferred">Preferred</SelectItem></SelectContent></Select>
+            <SelectContent><SelectItem value="all">All classes</SelectItem><SelectItem value="Common">Common</SelectItem><SelectItem value="Preferred">Preferred</SelectItem><SelectItem value="Unknown">Unknown</SelectItem></SelectContent></Select>
           <Select value={from} onValueChange={setFrom}><SelectTrigger data-testid="select-filter-from"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem value="all">Any sender</SelectItem>{holders.map(([id, n]) => <SelectItem key={id} value={id}>From {n}</SelectItem>)}</SelectContent></Select>
           <Select value={to} onValueChange={setTo}><SelectTrigger data-testid="select-filter-to"><SelectValue /></SelectTrigger>
@@ -137,6 +140,7 @@ function TransferHistory() {
                 <Link href={r.href} className="grid gap-x-4 gap-y-1 px-4 py-3 text-sm transition-colors hover:bg-secondary/40 md:grid-cols-[7rem_1fr_auto]" data-testid={`row-history-${r.key}`}>
                   <div className="flex items-center gap-2 md:block">
                     <StatusPill status={r.status} />
+                    {r.imported && <div className="mt-1 text-[10px] text-muted-foreground" data-testid={`status-imported-${r.key}`}>Imported history · {r.linkStatus}{r.legacyId ? ` · ${r.legacyId}` : ''}</div>}
                     <div className="text-xs text-muted-foreground tnum md:mt-1">{fmtDay(r.date)}</div>
                   </div>
                   <div className="min-w-0">
@@ -173,7 +177,7 @@ function TransferDetail({ id }: { id: string }) {
       <PageHeader eyebrow="Completed transfer" title={<span className="font-mono text-2xl md:text-3xl">{t.data ? `${t.data.sources?.length && t.data.sources.length > 1 ? 'Batch transfer' : t.data.sourceCertificateId} to ${t.data.recipientCertificateId}` : id}</span>} />
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 md:px-10">
         <Link href="/transfers" className="inline-flex items-center gap-1 text-sm text-accent hover:underline" data-testid="link-back-transfers"><ArrowLeft className="h-3.5 w-3.5" />Transfer history</Link>
-        <CertificatePdfList transferId={id} />
+        {t.data?.recordKind !== 'imported' && <CertificatePdfList transferId={id} />}
         {t.isLoading ? <Skeleton className="h-64 w-full" /> : t.isError || !t.data ? (
           <div role="alert" className="flex flex-col items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 py-8 text-sm">
             <span className="text-destructive">{errMsg(t.error, 'Transfer could not be loaded.')}</span>
@@ -184,16 +188,18 @@ function TransferDetail({ id }: { id: string }) {
           return (
             <>
               <section className="rounded-lg border border-border bg-card p-5">
-                <div className="flex items-center gap-2"><StatusPill status="Completed" /><span className="text-xs text-muted-foreground">Recorded {new Date(d.createdAt).toLocaleString()}</span></div>
+                <div className="flex flex-wrap items-center gap-2"><StatusPill status="Completed" /><span className="text-xs text-muted-foreground">Recorded {new Date(d.createdAt).toLocaleString()}</span></div>
+                {d.recordKind === 'imported' && <p className="mt-3 text-sm text-muted-foreground" data-testid="text-imported-transfer">Imported history only — no current balances were changed and no approvals were fabricated. Legacy ID: {d.legacyTransferId}. Imported by {d.importedByName} from {d.sourceFilename}.</p>}
                 <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2" data-testid="detail-transfer">
                   {([
                     ['Source certificates', <div key="s" className="space-y-1">{(d.sources?.length ? d.sources : [{ certificateId: d.sourceCertificateId, quantity: d.quantity }]).map(s =>
-                      <div key={s.certificateId}><Link href={`/certificates?id=${encodeURIComponent(s.certificateId)}`} className="font-mono text-accent hover:underline">{s.certificateId}</Link> · {nf.format(s.quantity)} shares</div>)}</div>],
-                    ['New certificate', <Link key="d" href={`/certificates?id=${encodeURIComponent(d.recipientCertificateId)}`} className="font-mono text-accent hover:underline">{d.recipientCertificateId}</Link>],
-                    ['From', <Link key="f" href={`/shareholders/${d.originatorId}`} className="text-accent hover:underline">{d.originatorName}</Link>],
-                    ['To', <Link key="t" href={`/shareholders/${d.recipientId}`} className="text-accent hover:underline">{d.recipientName}</Link>],
-                    ['Shares', `${nf.format(d.quantity)} ${d.shareClass}`], ['Transfer date', fmtDay(d.transferDate)],
+                      <div key={s.certificateId}>{d.recordKind !== 'imported' || d.sourceCertificateLinkId ? <Link href={`/certificates?id=${encodeURIComponent(s.certificateId)}`} className="font-mono text-accent hover:underline">{s.certificateId}</Link> : <span>{s.certificateId} · unlinked</span>} · {nf.format(s.quantity)} shares</div>)}</div>],
+                    ['Recipient certificate', d.recordKind !== 'imported' || d.recipientCertificateLinkId ? <Link key="d" href={`/certificates?id=${encodeURIComponent(d.recipientCertificateId)}`} className="font-mono text-accent hover:underline">{d.recipientCertificateId}</Link> : <span key="d">{d.recipientCertificateId} · unlinked</span>],
+                    ['From', d.originatorId ? <Link key="f" href={`/shareholders/${d.originatorId}`} className="text-accent hover:underline">{d.originatorName || 'Name not supplied'}</Link> : <span key="f">{d.originatorName || 'Name not supplied'} · unlinked</span>],
+                    ['To', d.recipientId ? <Link key="t" href={`/shareholders/${d.recipientId}`} className="text-accent hover:underline">{d.recipientName || 'Name not supplied'}</Link> : <span key="t">{d.recipientName || 'Name not supplied'} · unlinked</span>],
+                    ['Shares', `${nf.format(d.quantity)} ${d.shareClass ?? 'Unknown class'}`], ['Transfer date', fmtDay(d.transferDate)],
                     ['Reason', d.reason || 'Not recorded'], ['Price per share', d.pricePerShare ?? 'Not recorded'],
+                    ...(d.recordKind === 'imported' ? [['Evidence/reference', d.evidenceReference || 'Not recorded'], ['Transfer group', d.groupId || 'Not recorded']] as const : []),
                   ] as const).map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">{k}</dt><dd className="mt-1 break-words tnum">{v}</dd></div>)}
                 </dl>
                 {origin && <Link href={`/sign-off-requests/${origin.id}`} className="mt-4 inline-block text-sm text-accent hover:underline" data-testid="link-origin-request">View approval request and sign-offs</Link>}
@@ -202,7 +208,7 @@ function TransferDetail({ id }: { id: string }) {
                 <h2 className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Supporting documents ({d.attachments.length})</h2>
                 <AttachmentList docs={d.attachments} />
               </section>
-              {canWrite && <AppendAttachments
+              {canWrite && d.recordKind !== 'imported' && <AppendAttachments
                 existing={d.attachments.length}
                 pending={attach.isPending}
                 error={err}

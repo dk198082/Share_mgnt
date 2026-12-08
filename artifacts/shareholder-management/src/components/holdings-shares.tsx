@@ -224,10 +224,10 @@ function TransferLine({ t, shareholderId }: { t: ShareTransfer; shareholderId: s
         <div>
           <span className="font-mono">{t.sources?.map(s => `${s.certificateId} (${nf.format(s.quantity)})`).join('; ') || t.sourceCertificateId}</span> <span className="text-muted-foreground">to</span> <span className="font-mono">{t.recipientCertificateId}</span>
           <span className="text-muted-foreground"> · {out ? 'to' : 'from'} </span>
-          <Link href={`/shareholders/${cpId}`} className="text-accent hover:underline" data-testid={`link-transfer-counterpart-${t.id}`}>{cpName}</Link>
+          {cpId ? <Link href={`/shareholders/${cpId}`} className="text-accent hover:underline" data-testid={`link-transfer-counterpart-${t.id}`}>{cpName}</Link> : <span>{cpName || 'Name not supplied'} · unlinked</span>}
         </div>
         <div className="mt-0.5 text-muted-foreground">
-          {fmtIssue(t.transferDate)} · {t.shareClass}{t.reason ? ` · ${t.reason}` : ''}{t.pricePerShare ? ` · ${t.pricePerShare} per share` : ''} · recorded {new Date(t.createdAt).toLocaleDateString()}
+          {fmtIssue(t.transferDate)} · {t.shareClass ?? 'Unknown class'}{t.recordKind === 'imported' ? ' · Imported history (no balance change)' : ''}{t.reason ? ` · ${t.reason}` : ''}{t.pricePerShare ? ` · ${t.pricePerShare} per share` : ''} · recorded {new Date(t.createdAt).toLocaleDateString()}
         </div>
       </div>
       <Link href={`/transfers/${t.id}`} className="shrink-0 text-accent hover:underline" data-testid={`link-transfer-detail-${t.id}`}>

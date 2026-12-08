@@ -7,6 +7,14 @@ export function totalShares(shares: Holding[] | undefined) {
   return sumShares((shares ?? []).map(h => h.quantity));
 }
 
+export function sharesByClass(shares: Holding[] | undefined) {
+  const classes = [...new Set((shares ?? []).map(h => h.shareClass))];
+  return classes.sort((a, b) => a.localeCompare(b)).map(shareClass => ({
+    shareClass,
+    quantity: totalShares(shares?.filter(h => h.shareClass === shareClass)),
+  }));
+}
+
 export function initials(name: string) {
   return name
     .split(/\s+/)

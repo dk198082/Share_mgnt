@@ -59,7 +59,7 @@ router.get("/certificates", async (_req, res) => {
   const rows = await db.transaction(async tx => {
     const certificates = await tx.select().from(certificatesTable).orderBy(desc(certificatesTable.createdAt));
     const shareholders = await tx.select().from(shareholdersTable);
-    const transfers = await tx.select().from(shareTransfersTable);
+    const transfers = await tx.select().from(shareTransfersTable).where(eq(shareTransfersTable.recordKind, "ledger"));
     return certificateDirectory(certificates, shareholders, transfers);
   }, { isolationLevel: "repeatable read" });
   res.json(ListAllCertificatesResponse.parse(rows));
