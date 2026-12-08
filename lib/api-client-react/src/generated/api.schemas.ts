@@ -642,7 +642,18 @@ export interface TransferSource {
   quantity: number;
 }
 
-export type ShareTransferShareClass = typeof ShareTransferShareClass[keyof typeof ShareTransferShareClass];
+export type ShareTransferRecordKind = typeof ShareTransferRecordKind[keyof typeof ShareTransferRecordKind];
+
+
+export const ShareTransferRecordKind = {
+  ledger: 'ledger',
+  imported: 'imported',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ShareTransferShareClass = typeof ShareTransferShareClass[keyof typeof ShareTransferShareClass] | null;
 
 
 export const ShareTransferShareClass = {
@@ -656,10 +667,26 @@ export interface ShareTransfer {
   id: string;
   sourceCertificateId: string;
   recipientCertificateId: string;
-  originatorId: string;
+  recordKind?: ShareTransferRecordKind;
+  /** @nullable */
+  sourceCertificateLinkId?: string | null;
+  /** @nullable */
+  recipientCertificateLinkId?: string | null;
+  /** @nullable */
+  legacyTransferId?: string | null;
+  /** @nullable */
+  sourceFilename?: string | null;
+  /** @nullable */
+  importedByName?: string | null;
+  evidenceReference?: string;
+  groupId?: string;
+  /** @nullable */
+  originatorId: string | null;
   originatorName: string;
-  recipientId: string;
+  /** @nullable */
+  recipientId: string | null;
   recipientName: string;
+  /** @nullable */
   shareClass: ShareTransferShareClass;
   quantity: number;
   transferDate: string;
@@ -884,9 +911,186 @@ export interface UploadInput {
   contentType: string;
 }
 
+export interface HistoryImportInput {
+  file: LegacyImportFile;
+  syntheticOnly: boolean;
+}
+
+export interface HistoryImportConfirmation {
+  syntheticOnly: boolean;
+  acknowledgeWarnings: boolean;
+  allowPartial: boolean;
+}
+
+export type HistoryImportMessageSeverity = typeof HistoryImportMessageSeverity[keyof typeof HistoryImportMessageSeverity];
+
+
+export const HistoryImportMessageSeverity = {
+  error: 'error',
+  warning: 'warning',
+} as const;
+
+export interface HistoryImportMessage {
+  severity: HistoryImportMessageSeverity;
+  field: string;
+  value: string;
+  message: string;
+}
+
+/**
+ * @nullable
+ */
+export type HistoryImportRowShareClass = typeof HistoryImportRowShareClass[keyof typeof HistoryImportRowShareClass] | null;
+
+
+export const HistoryImportRowShareClass = {
+  Common: 'Common',
+  Preferred: 'Preferred',
+} as const;
+
+export type HistoryImportRowStatus = typeof HistoryImportRowStatus[keyof typeof HistoryImportRowStatus];
+
+
+export const HistoryImportRowStatus = {
+  ready: 'ready',
+  rejected: 'rejected',
+  skipped: 'skipped',
+} as const;
+
+export type HistoryImportRowLinkStatus = typeof HistoryImportRowLinkStatus[keyof typeof HistoryImportRowLinkStatus];
+
+
+export const HistoryImportRowLinkStatus = {
+  linked: 'linked',
+  partial: 'partial',
+  unlinked: 'unlinked',
+} as const;
+
+export interface HistoryImportRow {
+  rowNumber: number;
+  legacyTransferId: string;
+  sourceCertificateId: string;
+  recipientCertificateId: string;
+  senderName: string;
+  recipientName: string;
+  transferDate: string;
+  /** @nullable */
+  quantity: number | null;
+  /** @nullable */
+  shareClass?: HistoryImportRowShareClass;
+  reason: string;
+  evidenceReference: string;
+  groupId: string;
+  status: HistoryImportRowStatus;
+  linkStatus?: HistoryImportRowLinkStatus;
+  messages: HistoryImportMessage[];
+}
+
+export type HistoryImportRunStatus = typeof HistoryImportRunStatus[keyof typeof HistoryImportRunStatus];
+
+
+export const HistoryImportRunStatus = {
+  ready: 'ready',
+  blocked: 'blocked',
+  committed: 'committed',
+} as const;
+
+export type HistoryImportRunMode = typeof HistoryImportRunMode[keyof typeof HistoryImportRunMode];
+
+
+export const HistoryImportRunMode = {
+  preview: 'preview',
+  azure: 'azure',
+} as const;
+
+export interface HistoryImportRun {
+  id: string;
+  status: HistoryImportRunStatus;
+  mode: HistoryImportRunMode;
+  filename: string;
+  sha256: string;
+  /** @nullable */
+  objectPath: string | null;
+  operatorName: string;
+  createdAt: string;
+  /** @nullable */
+  committedAt: string | null;
+  readyCount: number;
+  rejectedCount: number;
+  skippedCount: number;
+  warningCount: number;
+  rows: HistoryImportRow[];
+}
+
+export type HistoricalTransferLinkStatus = typeof HistoricalTransferLinkStatus[keyof typeof HistoricalTransferLinkStatus];
+
+
+export const HistoricalTransferLinkStatus = {
+  linked: 'linked',
+  partial: 'partial',
+  unlinked: 'unlinked',
+} as const;
+
+/**
+ * @nullable
+ */
+export type HistoricalTransferShareClass = typeof HistoricalTransferShareClass[keyof typeof HistoricalTransferShareClass] | null;
+
+
+export const HistoricalTransferShareClass = {
+  Common: 'Common',
+  Preferred: 'Preferred',
+} as const;
+
+export interface HistoricalTransfer {
+  id: string;
+  legacyTransferId: string;
+  sourceCertificateId: string;
+  recipientCertificateId: string;
+  /** @nullable */
+  sourceCertificateLinkId: string | null;
+  /** @nullable */
+  recipientCertificateLinkId: string | null;
+  linkStatus: HistoricalTransferLinkStatus;
+  /** @nullable */
+  originatorId: string | null;
+  /** @nullable */
+  recipientId: string | null;
+  senderName: string;
+  recipientName: string;
+  /** @nullable */
+  shareClass: HistoricalTransferShareClass;
+  quantity: number;
+  transferDate: string;
+  reason: string;
+  evidenceReference: string;
+  groupId: string;
+  importedBy: string;
+  importedByName: string;
+  importedAt: string;
+  runId: string;
+  sourceFilename: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
+
+export type ListHistoricalTransfersParams = {
+shareholderId?: string;
+};
+
+export type DownloadHistoryImportTemplateParams = {
+format?: DownloadHistoryImportTemplateFormat;
+};
+
+export type DownloadHistoryImportTemplateFormat = typeof DownloadHistoryImportTemplateFormat[keyof typeof DownloadHistoryImportTemplateFormat];
+
+
+export const DownloadHistoryImportTemplateFormat = {
+  xlsx: 'xlsx',
+  csv: 'csv',
+} as const;
 
 export type GetCurrentAuthUser200 = {
   user: AuthUser | null;

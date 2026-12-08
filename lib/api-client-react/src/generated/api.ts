@@ -33,17 +33,23 @@ import type {
   CertificateTemplate,
   CertificateTemplateInput,
   DirectoryUser,
+  DownloadHistoryImportTemplateParams,
   EmailNotificationSummary,
   GetCurrentAuthUser200,
   GetSession200,
   GetSummary200,
   HealthStatus,
+  HistoricalTransfer,
+  HistoryImportConfirmation,
+  HistoryImportInput,
+  HistoryImportRun,
   ImportPilotData200,
   LegacyImportConfirmation,
   LegacyImportInput,
   LegacyImportRun,
   LegacyImportStatus,
   ListCertificatePdfsParams,
+  ListHistoricalTransfersParams,
   ListSettingsAuditParams,
   ListShareholderHistoryParams,
   ListSignoffHistoryParams,
@@ -99,6 +105,398 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getListHistoricalTransfersUrl = (params?: ListHistoricalTransfersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/historical-transfers?${stringifiedParams}` : `/api/historical-transfers`
+}
+
+export const listHistoricalTransfers = async (params?: ListHistoricalTransfersParams, options?: Parameters<typeof customFetch>[1]): Promise<HistoricalTransfer[]> => {
+
+  return customFetch<HistoricalTransfer[]>(getListHistoricalTransfersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHistoricalTransfersQueryKey = (params?: ListHistoricalTransfersParams,) => {
+    return [
+    `/api/historical-transfers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListHistoricalTransfersQueryOptions = <TData = Awaited<ReturnType<typeof listHistoricalTransfers>>, TError = ErrorType<unknown>>(params?: ListHistoricalTransfersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHistoricalTransfers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHistoricalTransfersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHistoricalTransfers>>> = ({ signal }) => listHistoricalTransfers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHistoricalTransfers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListHistoricalTransfersQueryResult = NonNullable<Awaited<ReturnType<typeof listHistoricalTransfers>>>
+export type ListHistoricalTransfersQueryError = ErrorType<unknown>
+
+
+
+export function useListHistoricalTransfers<TData = Awaited<ReturnType<typeof listHistoricalTransfers>>, TError = ErrorType<unknown>>(
+ params?: ListHistoricalTransfersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHistoricalTransfers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListHistoricalTransfersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListHistoryImportRunsUrl = () => {
+
+
+
+
+  return `/api/settings/transfer-history-import/runs`
+}
+
+export const listHistoryImportRuns = async ( options?: Parameters<typeof customFetch>[1]): Promise<HistoryImportRun[]> => {
+
+  return customFetch<HistoryImportRun[]>(getListHistoryImportRunsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListHistoryImportRunsQueryKey = () => {
+    return [
+    `/api/settings/transfer-history-import/runs`
+    ] as const;
+    }
+
+
+export const getListHistoryImportRunsQueryOptions = <TData = Awaited<ReturnType<typeof listHistoryImportRuns>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHistoryImportRuns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListHistoryImportRunsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listHistoryImportRuns>>> = ({ signal }) => listHistoryImportRuns({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listHistoryImportRuns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListHistoryImportRunsQueryResult = NonNullable<Awaited<ReturnType<typeof listHistoryImportRuns>>>
+export type ListHistoryImportRunsQueryError = ErrorType<unknown>
+
+
+
+export function useListHistoryImportRuns<TData = Awaited<ReturnType<typeof listHistoryImportRuns>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listHistoryImportRuns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListHistoryImportRunsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAnalyzeHistoryImportUrl = () => {
+
+
+
+
+  return `/api/settings/transfer-history-import/analyze`
+}
+
+export const analyzeHistoryImport = async (historyImportInput: HistoryImportInput, options?: Parameters<typeof customFetch>[1]): Promise<HistoryImportRun> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<HistoryImportRun>(getAnalyzeHistoryImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(historyImportInput)
+  }
+);}
+
+
+
+
+
+export const getAnalyzeHistoryImportMutationKey = () => ['analyzeHistoryImport'] as const;
+
+export const getAnalyzeHistoryImportMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeHistoryImport>>, TError,AnalyzeHistoryImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof analyzeHistoryImport>>, TError,AnalyzeHistoryImportMutationVariables, TContext> => {
+
+const mutationKey = getAnalyzeHistoryImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyzeHistoryImport>>, AnalyzeHistoryImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  analyzeHistoryImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnalyzeHistoryImportMutationResult = NonNullable<Awaited<ReturnType<typeof analyzeHistoryImport>>>
+    export type AnalyzeHistoryImportMutationBody = BodyType<HistoryImportInput>
+    export type AnalyzeHistoryImportMutationError = ErrorType<unknown>
+    export type AnalyzeHistoryImportMutationVariables = {data: BodyType<HistoryImportInput>}
+
+    export const useAnalyzeHistoryImport = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyzeHistoryImport>>, TError,AnalyzeHistoryImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof analyzeHistoryImport>>,
+        TError,
+        AnalyzeHistoryImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAnalyzeHistoryImportMutationOptions(options));
+    }
+
+export const getCommitHistoryImportUrl = (id: string,) => {
+
+
+
+
+  return `/api/settings/transfer-history-import/runs/${id}/commit`
+}
+
+export const commitHistoryImport = async (id: string,
+    historyImportConfirmation: HistoryImportConfirmation, options?: Parameters<typeof customFetch>[1]): Promise<HistoryImportRun> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<HistoryImportRun>(getCommitHistoryImportUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(historyImportConfirmation)
+  }
+);}
+
+
+
+
+
+export const getCommitHistoryImportMutationKey = () => ['commitHistoryImport'] as const;
+
+export const getCommitHistoryImportMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitHistoryImport>>, TError,CommitHistoryImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commitHistoryImport>>, TError,CommitHistoryImportMutationVariables, TContext> => {
+
+const mutationKey = getCommitHistoryImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commitHistoryImport>>, CommitHistoryImportMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  commitHistoryImport(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommitHistoryImportMutationResult = NonNullable<Awaited<ReturnType<typeof commitHistoryImport>>>
+    export type CommitHistoryImportMutationBody = BodyType<HistoryImportConfirmation>
+    export type CommitHistoryImportMutationError = ErrorType<unknown>
+    export type CommitHistoryImportMutationVariables = {id: string;data: BodyType<HistoryImportConfirmation>}
+
+    export const useCommitHistoryImport = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitHistoryImport>>, TError,CommitHistoryImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof commitHistoryImport>>,
+        TError,
+        CommitHistoryImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommitHistoryImportMutationOptions(options));
+    }
+
+export const getDownloadHistoryImportTemplateUrl = (params?: DownloadHistoryImportTemplateParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/settings/transfer-history-import/template?${stringifiedParams}` : `/api/settings/transfer-history-import/template`
+}
+
+export const downloadHistoryImportTemplate = async (params?: DownloadHistoryImportTemplateParams, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadHistoryImportTemplateUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadHistoryImportTemplateQueryKey = (params?: DownloadHistoryImportTemplateParams,) => {
+    return [
+    `/api/settings/transfer-history-import/template`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDownloadHistoryImportTemplateQueryOptions = <TData = Awaited<ReturnType<typeof downloadHistoryImportTemplate>>, TError = ErrorType<unknown>>(params?: DownloadHistoryImportTemplateParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadHistoryImportTemplate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadHistoryImportTemplateQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadHistoryImportTemplate>>> = ({ signal }) => downloadHistoryImportTemplate(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadHistoryImportTemplate>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadHistoryImportTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof downloadHistoryImportTemplate>>>
+export type DownloadHistoryImportTemplateQueryError = ErrorType<unknown>
+
+
+
+export function useDownloadHistoryImportTemplate<TData = Awaited<ReturnType<typeof downloadHistoryImportTemplate>>, TError = ErrorType<unknown>>(
+ params?: DownloadHistoryImportTemplateParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadHistoryImportTemplate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadHistoryImportTemplateQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetLegacyImportStatusUrl = () => {
 

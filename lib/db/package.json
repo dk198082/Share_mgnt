@@ -18,6 +18,7 @@
     "test:azure-migrations:postgres": "node --test ./scripts/azure-migrate.postgres.test.mjs",
     "test:share-quantities": "node --import tsx ./scripts/test-share-quantities-disposable.mjs",
     "test:legacy-import": "node --import tsx ./scripts/test-legacy-import-disposable.mjs",
+    "test:history-import": "node --import tsx ./scripts/test-history-import-disposable.mjs",
     "test:browser-permissions": "node --import tsx ./scripts/test-browser-permissions-disposable.mjs"
   },
   "dependencies": {

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Document } from './document';
+import type { ShareTransferRecordKind } from './shareTransferRecordKind';
 import type { ShareTransferShareClass } from './shareTransferShareClass';
 import type { TransferSource } from './transferSource';
 
@@ -15,10 +16,26 @@ export interface ShareTransfer {
   id: string;
   sourceCertificateId: string;
   recipientCertificateId: string;
-  originatorId: string;
+  recordKind?: ShareTransferRecordKind;
+  /** @nullable */
+  sourceCertificateLinkId?: string | null;
+  /** @nullable */
+  recipientCertificateLinkId?: string | null;
+  /** @nullable */
+  legacyTransferId?: string | null;
+  /** @nullable */
+  sourceFilename?: string | null;
+  /** @nullable */
+  importedByName?: string | null;
+  evidenceReference?: string;
+  groupId?: string;
+  /** @nullable */
+  originatorId: string | null;
   originatorName: string;
-  recipientId: string;
+  /** @nullable */
+  recipientId: string | null;
   recipientName: string;
+  /** @nullable */
   shareClass: ShareTransferShareClass;
   quantity: number;
   transferDate: string;

@@ -11,6 +11,78 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /historical-transfers:
+    get:
+      operationId: listHistoricalTransfers
+      parameters:
+        - in: query
+          name: shareholderId
+          schema: { type: string }
+      responses:
+        "200":
+          description: History-only movements; never included in ledger calculations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/HistoricalTransfer" }
+  /settings/transfer-history-import/runs:
+    get:
+      operationId: listHistoryImportRuns
+      responses:
+        "200":
+          description: Historical import reviews and committed runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/HistoryImportRun" }
+  /settings/transfer-history-import/analyze:
+    post:
+      operationId: analyzeHistoryImport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HistoryImportInput" }
+      responses:
+        "201":
+          description: Review only; no transfer history saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HistoryImportRun" }
+  /settings/transfer-history-import/runs/{id}/commit:
+    post:
+      operationId: commitHistoryImport
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HistoryImportConfirmation" }
+      responses:
+        "200":
+          description: Atomic, retry-safe historical import result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HistoryImportRun" }
+  /settings/transfer-history-import/template:
+    get:
+      operationId: downloadHistoryImportTemplate
+      parameters:
+        - in: query
+          name: format
+          schema: { type: string, enum: [xlsx, csv], default: xlsx }
+      responses:
+        "200":
+          description: Blank history-only template
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
   /settings/data-import/status:
     get:
       operationId: getLegacyImportStatus
@@ -772,6 +844,35 @@ paths:
           content:
             application/pdf:
               schema: { type: string, format: binary }
+  /settings/certificate-counters:
+    get:
+      operationId: getCertificateCounters
+      responses:
+        "200":
+          description: Highest issued and next available number for each class
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CertificateCounterState" } }
+  /settings/certificate-counters/{shareClass}:
+    parameters:
+      - { in: path, name: shareClass, required: true, schema: { type: string, enum: [Common, Preferred] } }
+    put:
+      operationId: advanceCertificateCounter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CertificateCounterAdvanceInput" }
+      responses:
+        "200":
+          description: Updated counter state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CertificateCounterState" }
+        "400":
+          description: Invalid next number or missing reason
+        "409":
+          description: The requested number does not advance the current sequence
   /certificate-pdfs:
     get:
       operationId: listCertificatePdfs
@@ -928,6 +1029,21 @@ components:
         active: { type: boolean }
         createdBy: { type: string }
         createdAt: { type: string }
+    CertificateCounterState:
+      type: object
+      additionalProperties: false
+      required: [shareClass, lastIssuedNumber, nextNumber]
+      properties:
+        shareClass: { type: string, enum: [Common, Preferred] }
+        lastIssuedNumber: { type: integer, minimum: 0 }
+        nextNumber: { type: integer, minimum: 1 }
+    CertificateCounterAdvanceInput:
+      type: object
+      additionalProperties: false
+      required: [nextNumber, reason]
+      properties:
+        nextNumber: { type: integer, minimum: 1, maximum: 2147483647 }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
     CertificatePdfRecord:
       type: object
       required: [id, certificateId, requestId, templateId, shareholderId, originatorId, transferId, createdAt]
@@ -1327,11 +1443,19 @@ components:
         id: { type: string }
         sourceCertificateId: { type: string }
         recipientCertificateId: { type: string }
-        originatorId: { type: string }
+        recordKind: { type: string, enum: [ledger, imported] }
+        sourceCertificateLinkId: { type: [string, "null"] }
+        recipientCertificateLinkId: { type: [string, "null"] }
+        legacyTransferId: { type: [string, "null"] }
+        sourceFilename: { type: [string, "null"] }
+        importedByName: { type: [string, "null"] }
+        evidenceReference: { type: string }
+        groupId: { type: string }
+        originatorId: { type: [string, "null"] }
         originatorName: { type: string }
-        recipientId: { type: string }
+        recipientId: { type: [string, "null"] }
         recipientName: { type: string }
-        shareClass: { type: string, enum: [Common, Preferred] }
+        shareClass: { type: [string, "null"], enum: [Common, Preferred, null] }
         quantity: { type: number }
         transferDate: { type: string }
         reason: { type: string }
@@ -1370,6 +1494,94 @@ components:
         name: { type: string, minLength: 1, maxLength: 255 }
         size: { type: integer, minimum: 1, maximum: 10485760 }
         contentType: { type: string }
+    HistoryImportInput:
+      type: object
+      required: [file, syntheticOnly]
+      properties:
+        file: { $ref: "#/components/schemas/LegacyImportFile" }
+        syntheticOnly: { type: boolean }
+    HistoryImportConfirmation:
+      type: object
+      required: [syntheticOnly, acknowledgeWarnings, allowPartial]
+      properties:
+        syntheticOnly: { type: boolean }
+        acknowledgeWarnings: { type: boolean }
+        allowPartial: { type: boolean }
+    HistoryImportMessage:
+      type: object
+      required: [severity, field, value, message]
+      properties:
+        severity: { type: string, enum: [error, warning] }
+        field: { type: string }
+        value: { type: string }
+        message: { type: string }
+    HistoryImportRow:
+      type: object
+      required: [rowNumber, legacyTransferId, sourceCertificateId, recipientCertificateId, senderName, recipientName, transferDate, quantity, reason, evidenceReference, groupId, status, messages]
+      properties:
+        rowNumber: { type: integer }
+        legacyTransferId: { type: string }
+        sourceCertificateId: { type: string }
+        recipientCertificateId: { type: string }
+        senderName: { type: string }
+        recipientName: { type: string }
+        transferDate: { type: string }
+        quantity: { type: [number, "null"] }
+        shareClass: { type: [string, "null"], enum: [Common, Preferred, null] }
+        reason: { type: string }
+        evidenceReference: { type: string }
+        groupId: { type: string }
+        status: { type: string, enum: [ready, rejected, skipped] }
+        linkStatus: { type: string, enum: [linked, partial, unlinked] }
+        messages:
+          type: array
+          items: { $ref: "#/components/schemas/HistoryImportMessage" }
+    HistoryImportRun:
+      type: object
+      required: [id, status, mode, filename, sha256, objectPath, operatorName, createdAt, committedAt, readyCount, rejectedCount, skippedCount, warningCount, rows]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [ready, blocked, committed] }
+        mode: { type: string, enum: [preview, azure] }
+        filename: { type: string }
+        sha256: { type: string }
+        objectPath: { type: [string, "null"] }
+        operatorName: { type: string }
+        createdAt: { type: string }
+        committedAt: { type: [string, "null"] }
+        readyCount: { type: integer }
+        rejectedCount: { type: integer }
+        skippedCount: { type: integer }
+        warningCount: { type: integer }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/HistoryImportRow" }
+    HistoricalTransfer:
+      type: object
+      required: [id, legacyTransferId, sourceCertificateId, recipientCertificateId, sourceCertificateLinkId, recipientCertificateLinkId, linkStatus, originatorId, recipientId, senderName, recipientName, shareClass, quantity, transferDate, reason, evidenceReference, groupId, importedBy, importedByName, importedAt, runId, sourceFilename]
+      properties:
+        id: { type: string }
+        legacyTransferId: { type: string }
+        sourceCertificateId: { type: string }
+        recipientCertificateId: { type: string }
+        sourceCertificateLinkId: { type: [string, "null"] }
+        recipientCertificateLinkId: { type: [string, "null"] }
+        linkStatus: { type: string, enum: [linked, partial, unlinked] }
+        originatorId: { type: [string, "null"] }
+        recipientId: { type: [string, "null"] }
+        senderName: { type: string }
+        recipientName: { type: string }
+        shareClass: { type: [string, "null"], enum: [Common, Preferred, null] }
+        quantity: { type: number }
+        transferDate: { type: string }
+        reason: { type: string }
+        evidenceReference: { type: string }
+        groupId: { type: string }
+        importedBy: { type: string }
+        importedByName: { type: string }
+        importedAt: { type: string }
+        runId: { type: string }
+        sourceFilename: { type: string }
     HealthStatus:
       type: object
       properties:

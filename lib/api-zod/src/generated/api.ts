@@ -8,6 +8,188 @@
 import * as zod from 'zod';
 
 
+export const ListHistoricalTransfersQueryParams = zod.object({
+  "shareholderId": zod.coerce.string().optional()
+})
+
+export const ListHistoricalTransfersResponseItem = zod.object({
+  "id": zod.string(),
+  "legacyTransferId": zod.string(),
+  "sourceCertificateId": zod.string(),
+  "recipientCertificateId": zod.string(),
+  "sourceCertificateLinkId": zod.string().nullable(),
+  "recipientCertificateLinkId": zod.string().nullable(),
+  "linkStatus": zod.enum(['linked', 'partial', 'unlinked']),
+  "originatorId": zod.string().nullable(),
+  "recipientId": zod.string().nullable(),
+  "senderName": zod.string(),
+  "recipientName": zod.string(),
+  "shareClass": zod.union([zod.literal('Common'),zod.literal('Preferred'),zod.literal(null)]).nullable(),
+  "quantity": zod.number(),
+  "transferDate": zod.string(),
+  "reason": zod.string(),
+  "evidenceReference": zod.string(),
+  "groupId": zod.string(),
+  "importedBy": zod.string(),
+  "importedByName": zod.string(),
+  "importedAt": zod.string(),
+  "runId": zod.string(),
+  "sourceFilename": zod.string()
+})
+export const ListHistoricalTransfersResponse = zod.array(ListHistoricalTransfersResponseItem)
+
+
+export const ListHistoryImportRunsResponseItem = zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['ready', 'blocked', 'committed']),
+  "mode": zod.enum(['preview', 'azure']),
+  "filename": zod.string(),
+  "sha256": zod.string(),
+  "objectPath": zod.string().nullable(),
+  "operatorName": zod.string(),
+  "createdAt": zod.string(),
+  "committedAt": zod.string().nullable(),
+  "readyCount": zod.number().int(),
+  "rejectedCount": zod.number().int(),
+  "skippedCount": zod.number().int(),
+  "warningCount": zod.number().int(),
+  "rows": zod.array(zod.object({
+  "rowNumber": zod.number().int(),
+  "legacyTransferId": zod.string(),
+  "sourceCertificateId": zod.string(),
+  "recipientCertificateId": zod.string(),
+  "senderName": zod.string(),
+  "recipientName": zod.string(),
+  "transferDate": zod.string(),
+  "quantity": zod.number().nullable(),
+  "shareClass": zod.union([zod.literal('Common'),zod.literal('Preferred'),zod.literal(null)]).nullish(),
+  "reason": zod.string(),
+  "evidenceReference": zod.string(),
+  "groupId": zod.string(),
+  "status": zod.enum(['ready', 'rejected', 'skipped']),
+  "linkStatus": zod.enum(['linked', 'partial', 'unlinked']).optional(),
+  "messages": zod.array(zod.object({
+  "severity": zod.enum(['error', 'warning']),
+  "field": zod.string(),
+  "value": zod.string(),
+  "message": zod.string()
+}))
+}))
+})
+export const ListHistoryImportRunsResponse = zod.array(ListHistoryImportRunsResponseItem)
+
+
+export const analyzeHistoryImportBodyFileNameMax = 255;
+
+export const analyzeHistoryImportBodyFileBase64Max = 7000000;
+
+
+
+export const AnalyzeHistoryImportBody = zod.object({
+  "file": zod.object({
+  "name": zod.string().min(1).max(analyzeHistoryImportBodyFileNameMax),
+  "base64": zod.string().min(1).max(analyzeHistoryImportBodyFileBase64Max)
+}),
+  "syntheticOnly": zod.boolean()
+})
+
+export const AnalyzeHistoryImportResponse = zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['ready', 'blocked', 'committed']),
+  "mode": zod.enum(['preview', 'azure']),
+  "filename": zod.string(),
+  "sha256": zod.string(),
+  "objectPath": zod.string().nullable(),
+  "operatorName": zod.string(),
+  "createdAt": zod.string(),
+  "committedAt": zod.string().nullable(),
+  "readyCount": zod.number().int(),
+  "rejectedCount": zod.number().int(),
+  "skippedCount": zod.number().int(),
+  "warningCount": zod.number().int(),
+  "rows": zod.array(zod.object({
+  "rowNumber": zod.number().int(),
+  "legacyTransferId": zod.string(),
+  "sourceCertificateId": zod.string(),
+  "recipientCertificateId": zod.string(),
+  "senderName": zod.string(),
+  "recipientName": zod.string(),
+  "transferDate": zod.string(),
+  "quantity": zod.number().nullable(),
+  "shareClass": zod.union([zod.literal('Common'),zod.literal('Preferred'),zod.literal(null)]).nullish(),
+  "reason": zod.string(),
+  "evidenceReference": zod.string(),
+  "groupId": zod.string(),
+  "status": zod.enum(['ready', 'rejected', 'skipped']),
+  "linkStatus": zod.enum(['linked', 'partial', 'unlinked']).optional(),
+  "messages": zod.array(zod.object({
+  "severity": zod.enum(['error', 'warning']),
+  "field": zod.string(),
+  "value": zod.string(),
+  "message": zod.string()
+}))
+}))
+})
+
+
+export const CommitHistoryImportParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const CommitHistoryImportBody = zod.object({
+  "syntheticOnly": zod.boolean(),
+  "acknowledgeWarnings": zod.boolean(),
+  "allowPartial": zod.boolean()
+})
+
+export const CommitHistoryImportResponse = zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['ready', 'blocked', 'committed']),
+  "mode": zod.enum(['preview', 'azure']),
+  "filename": zod.string(),
+  "sha256": zod.string(),
+  "objectPath": zod.string().nullable(),
+  "operatorName": zod.string(),
+  "createdAt": zod.string(),
+  "committedAt": zod.string().nullable(),
+  "readyCount": zod.number().int(),
+  "rejectedCount": zod.number().int(),
+  "skippedCount": zod.number().int(),
+  "warningCount": zod.number().int(),
+  "rows": zod.array(zod.object({
+  "rowNumber": zod.number().int(),
+  "legacyTransferId": zod.string(),
+  "sourceCertificateId": zod.string(),
+  "recipientCertificateId": zod.string(),
+  "senderName": zod.string(),
+  "recipientName": zod.string(),
+  "transferDate": zod.string(),
+  "quantity": zod.number().nullable(),
+  "shareClass": zod.union([zod.literal('Common'),zod.literal('Preferred'),zod.literal(null)]).nullish(),
+  "reason": zod.string(),
+  "evidenceReference": zod.string(),
+  "groupId": zod.string(),
+  "status": zod.enum(['ready', 'rejected', 'skipped']),
+  "linkStatus": zod.enum(['linked', 'partial', 'unlinked']).optional(),
+  "messages": zod.array(zod.object({
+  "severity": zod.enum(['error', 'warning']),
+  "field": zod.string(),
+  "value": zod.string(),
+  "message": zod.string()
+}))
+}))
+})
+
+
+export const downloadHistoryImportTemplateQueryFormatDefault = `xlsx`;
+
+export const DownloadHistoryImportTemplateQueryParams = zod.object({
+  "format": zod.enum(['xlsx', 'csv']).default(downloadHistoryImportTemplateQueryFormatDefault)
+})
+
+export const DownloadHistoryImportTemplateResponse = zod.unknown()
+
+
 export const GetLegacyImportStatusResponse = zod.object({
   "enabled": zod.boolean(),
   "environment": zod.string(),
@@ -793,11 +975,19 @@ export const ListCertificatesResponse = zod.object({
   "id": zod.string(),
   "sourceCertificateId": zod.string(),
   "recipientCertificateId": zod.string(),
-  "originatorId": zod.string(),
+  "recordKind": zod.enum(['ledger', 'imported']).optional(),
+  "sourceCertificateLinkId": zod.string().nullish(),
+  "recipientCertificateLinkId": zod.string().nullish(),
+  "legacyTransferId": zod.string().nullish(),
+  "sourceFilename": zod.string().nullish(),
+  "importedByName": zod.string().nullish(),
+  "evidenceReference": zod.string().optional(),
+  "groupId": zod.string().optional(),
+  "originatorId": zod.string().nullable(),
   "originatorName": zod.string(),
-  "recipientId": zod.string(),
+  "recipientId": zod.string().nullable(),
   "recipientName": zod.string(),
-  "shareClass": zod.enum(['Common', 'Preferred']),
+  "shareClass": zod.union([zod.literal('Common'),zod.literal('Preferred'),zod.literal(null)]).nullable(),
   "quantity": zod.number(),
   "transferDate": zod.string(),
   "reason": zod.string(),
@@ -1163,11 +1353,19 @@ export const ListTransfersResponseItem = zod.object({
   "id": zod.string(),
   "sourceCertificateId": zod.string(),
   "recipientCertificateId": zod.string(),
-  "originatorId": zod.string(),
+  "recordKind": zod.enum(['ledger', 'imported']).optional(),
+  "sourceCertificateLinkId": zod.string().nullish(),
+  "recipientCertificateLinkId": zod.string().nullish(),
+  "legacyTransferId": zod.string().nullish(),
+  "sourceFilename": zod.string().nullish(),
+  "importedByName": zod.string().nullish(),
+  "evidenceReference": zod.string().optional(),
+  "groupId": zod.string().optional(),
+  "originatorId": zod.string().nullable(),
   "originatorName": zod.string(),
-  "recipientId": zod.string(),
+  "recipientId": zod.string().nullable(),
   "recipientName": zod.string(),
-  "shareClass": zod.enum(['Common', 'Preferred']),
+  "shareClass": zod.union([zod.literal('Common'),zod.literal('Preferred'),zod.literal(null)]).nullable(),
   "quantity": zod.number(),
   "transferDate": zod.string(),
   "reason": zod.string(),
@@ -1206,11 +1404,19 @@ export const GetTransferResponse = zod.object({
   "id": zod.string(),
   "sourceCertificateId": zod.string(),
   "recipientCertificateId": zod.string(),
-  "originatorId": zod.string(),
+  "recordKind": zod.enum(['ledger', 'imported']).optional(),
+  "sourceCertificateLinkId": zod.string().nullish(),
+  "recipientCertificateLinkId": zod.string().nullish(),
+  "legacyTransferId": zod.string().nullish(),
+  "sourceFilename": zod.string().nullish(),
+  "importedByName": zod.string().nullish(),
+  "evidenceReference": zod.string().optional(),
+  "groupId": zod.string().optional(),
+  "originatorId": zod.string().nullable(),
   "originatorName": zod.string(),
-  "recipientId": zod.string(),
+  "recipientId": zod.string().nullable(),
   "recipientName": zod.string(),
-  "shareClass": zod.enum(['Common', 'Preferred']),
+  "shareClass": zod.union([zod.literal('Common'),zod.literal('Preferred'),zod.literal(null)]).nullable(),
   "quantity": zod.number(),
   "transferDate": zod.string(),
   "reason": zod.string(),
@@ -1264,11 +1470,19 @@ export const AttachTransferFilesResponse = zod.object({
   "id": zod.string(),
   "sourceCertificateId": zod.string(),
   "recipientCertificateId": zod.string(),
-  "originatorId": zod.string(),
+  "recordKind": zod.enum(['ledger', 'imported']).optional(),
+  "sourceCertificateLinkId": zod.string().nullish(),
+  "recipientCertificateLinkId": zod.string().nullish(),
+  "legacyTransferId": zod.string().nullish(),
+  "sourceFilename": zod.string().nullish(),
+  "importedByName": zod.string().nullish(),
+  "evidenceReference": zod.string().optional(),
+  "groupId": zod.string().optional(),
+  "originatorId": zod.string().nullable(),
   "originatorName": zod.string(),
-  "recipientId": zod.string(),
+  "recipientId": zod.string().nullable(),
   "recipientName": zod.string(),
-  "shareClass": zod.enum(['Common', 'Preferred']),
+  "shareClass": zod.union([zod.literal('Common'),zod.literal('Preferred'),zod.literal(null)]).nullable(),
   "quantity": zod.number(),
   "transferDate": zod.string(),
   "reason": zod.string(),

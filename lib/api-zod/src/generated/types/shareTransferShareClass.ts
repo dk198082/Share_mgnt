@@ -6,7 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type ShareTransferShareClass = typeof ShareTransferShareClass[keyof typeof ShareTransferShareClass];
+/**
+ * @nullable
+ */
+export type ShareTransferShareClass = typeof ShareTransferShareClass[keyof typeof ShareTransferShareClass] | null;
 
 
 export const ShareTransferShareClass = {
