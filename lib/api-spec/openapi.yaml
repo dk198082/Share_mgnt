@@ -1208,7 +1208,7 @@ components:
         notice: { type: string }
     ShareholderInput:
       type: object
-      required: [name]
+      required: [name, familyLine, generationNumber]
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         email: { type: string, maxLength: 254 }
@@ -1217,8 +1217,8 @@ components:
         ssn: { type: string, description: "Write-only; blank preserves existing secured value." }
         address: { type: string, maxLength: 1000 }
         phone: { type: string, maxLength: 50 }
-        familyLine: { type: string, maxLength: 200 }
-        generationNumber: { type: string, maxLength: 100 }
+        familyLine: { type: string, minLength: 1, maxLength: 200 }
+        generationNumber: { type: string, minLength: 1, maxLength: 100 }
         financialNotes: { type: string, maxLength: 5000 }
         picturePath: { type: string }
         documents:

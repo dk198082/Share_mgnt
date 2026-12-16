@@ -76,6 +76,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
-    "@workspace/replit-auth-web": "workspace:*"
+    "@workspace/replit-auth-web": "workspace:*",
+    "exceljs": "^4.4.0"
   }
 }

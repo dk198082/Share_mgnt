@@ -527,10 +527,16 @@ export interface ShareholderInput {
   address?: string;
   /** @maxLength 50 */
   phone?: string;
-  /** @maxLength 200 */
-  familyLine?: string;
-  /** @maxLength 100 */
-  generationNumber?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  familyLine: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  generationNumber: string;
   /** @maxLength 5000 */
   financialNotes?: string;
   picturePath?: string;

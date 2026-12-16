@@ -730,8 +730,8 @@ export const CreateShareholderBody = zod.object({
   "ssn": zod.string().optional().describe('Write-only; blank preserves existing secured value.'),
   "address": zod.string().max(createShareholderBodyAddressMax).optional(),
   "phone": zod.string().max(createShareholderBodyPhoneMax).optional(),
-  "familyLine": zod.string().max(createShareholderBodyFamilyLineMax).optional(),
-  "generationNumber": zod.string().max(createShareholderBodyGenerationNumberMax).optional(),
+  "familyLine": zod.string().min(1).max(createShareholderBodyFamilyLineMax),
+  "generationNumber": zod.string().min(1).max(createShareholderBodyGenerationNumberMax),
   "financialNotes": zod.string().max(createShareholderBodyFinancialNotesMax).optional(),
   "picturePath": zod.string().optional(),
   "documents": zod.array(zod.object({
@@ -857,8 +857,8 @@ export const UpdateShareholderBody = zod.object({
   "ssn": zod.string().optional().describe('Write-only; blank preserves existing secured value.'),
   "address": zod.string().max(updateShareholderBodyAddressMax).optional(),
   "phone": zod.string().max(updateShareholderBodyPhoneMax).optional(),
-  "familyLine": zod.string().max(updateShareholderBodyFamilyLineMax).optional(),
-  "generationNumber": zod.string().max(updateShareholderBodyGenerationNumberMax).optional(),
+  "familyLine": zod.string().min(1).max(updateShareholderBodyFamilyLineMax),
+  "generationNumber": zod.string().min(1).max(updateShareholderBodyGenerationNumberMax),
   "financialNotes": zod.string().max(updateShareholderBodyFinancialNotesMax).optional(),
   "picturePath": zod.string().optional(),
   "documents": zod.array(zod.object({

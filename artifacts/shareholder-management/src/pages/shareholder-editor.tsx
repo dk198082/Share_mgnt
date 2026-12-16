@@ -24,6 +24,10 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { errMsg, fileUrl, fmtBytes, initials, nf } from '@/lib/format';
 import { HoldingsShares } from '@/components/holdings-shares';
 import { ShareholderHistory } from '@/components/shareholder-history';
@@ -104,13 +108,67 @@ function EditorForm({ id, record, canWrite }: { id: string; record?: Shareholder
   const [docErrors, setDocErrors] = useState<string[]>([]);
   const [drag, setDrag] = useState(false);
   const [tab, setTab] = useState<'record' | 'history'>('record');
+  const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
+  const hasPendingUploads = photoBusy || docBusy.length > 0;
+  const hasUnsavedChanges = dirty || hasPendingUploads;
 
   // Clear SSN from memory on unmount; it is never persisted anywhere in the browser.
   useEffect(() => () => setSsn(''), []);
 
-  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => { setF((p) => ({ ...p, [k]: v })); setDirty(true); };
+  // Guard in-app links as well as browser refresh/close while this editor has a draft.
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (!target || target.target === '_blank' || target.hasAttribute('download')) return;
+      const destination = new URL(target.href, window.location.href);
+      if (destination.origin !== window.location.origin) return;
+      const nextLocation = `${destination.pathname}${destination.search}`;
+      const currentLocation = `${window.location.pathname}${window.location.search}`;
+      if (nextLocation === currentLocation) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      setPendingNavigation(nextLocation);
+    };
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    document.addEventListener('click', handleClick, true);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      document.removeEventListener('click', handleClick, true);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [hasUnsavedChanges]);
+
+  function requestNavigation(destination: string) {
+    if (hasUnsavedChanges) setPendingNavigation(destination);
+    else setLocation(destination);
+  }
+
+  function discardAndLeave() {
+    if (!pendingNavigation || hasPendingUploads || saving) return;
+    const destination = pendingNavigation;
+    setPendingNavigation(null);
+    setDirty(false);
+    setLocation(destination);
+  }
+
+  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => {
+    setF((p) => ({ ...p, [k]: v }));
+    setErrors((p) => {
+      if (!p[k]) return p;
+      const next = { ...p };
+      delete next[k];
+      return next;
+    });
+    setDirty(true);
+  };
   // Form state is seeded once from the record; refetches below only feed share totals, never the form.
   const certs = useListCertificates(id, { query: { enabled: !isNew, queryKey: getListCertificatesQueryKey(id), staleTime: 30_000, refetchOnWindowFocus: true } });
   const total = certs.data?.totalShares ?? (record ? sumShares(record.shares.map(h => h.quantity)) : 0);
@@ -151,6 +209,8 @@ function EditorForm({ id, record, canWrite }: { id: string; record?: Shareholder
   function validate() {
     const e: Record<string, string> = {};
     if (!f.name.trim()) e.name = 'Name is required.';
+    if (!f.familyLine.trim()) e.familyLine = 'Family line is required.';
+    if (!f.generationNumber.trim()) e.generationNumber = 'Generation number is required.';
     if (f.email && !/^\S+@\S+\.\S+$/.test(f.email)) e.email = 'Enter a valid email.';
     if (ssn && !/^\d{3}-?\d{2}-?\d{4}$/.test(ssn.trim())) e.ssn = 'Use 9 digits, e.g. 123-45-6789.';
     if (f.dateOfBirth && f.dateOfPassing && f.dateOfPassing < f.dateOfBirth) e.dateOfPassing = 'Passing date is before birth date.';
@@ -158,14 +218,18 @@ function EditorForm({ id, record, canWrite }: { id: string; record?: Shareholder
     return Object.keys(e).length === 0;
   }
 
-  function save() {
+  function save(onInvalid?: () => void) {
     setSaveError('');
-    if (!validate()) { toast({ title: 'Check the highlighted fields', variant: 'destructive' }); return; }
+    if (!validate()) {
+      onInvalid?.();
+      toast({ title: 'Check the highlighted fields', variant: 'destructive' });
+      return;
+    }
     const opt = (v: string) => (v.trim() ? v.trim() : undefined);
     const data: ShareholderInput = {
       name: f.name.trim(), email: opt(f.email), dateOfBirth: opt(f.dateOfBirth), dateOfPassing: opt(f.dateOfPassing),
-      ssn: ssn.trim() || undefined, address: opt(f.address), phone: opt(f.phone), familyLine: opt(f.familyLine),
-      generationNumber: opt(f.generationNumber), financialNotes: opt(f.financialNotes), picturePath: opt(f.picturePath),
+      ssn: ssn.trim() || undefined, address: opt(f.address), phone: opt(f.phone), familyLine: f.familyLine.trim(),
+      generationNumber: f.generationNumber.trim(), financialNotes: opt(f.financialNotes), picturePath: opt(f.picturePath),
       documents: f.documents,
     };
     const done = (s: Shareholder) => {
@@ -178,6 +242,12 @@ function EditorForm({ id, record, canWrite }: { id: string; record?: Shareholder
       qc.invalidateQueries({ queryKey: getListActivityQueryKey() });
       qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && q.queryKey[0].includes('/history') });
       toast({ title: isNew ? 'Shareholder created' : 'Changes saved', description: s.name });
+      if (pendingNavigation) {
+        const destination = pendingNavigation;
+        setPendingNavigation(null);
+        setLocation(destination);
+        return;
+      }
       if (isNew) setLocation(`/shareholders/${s.id}`);
     };
     const fail = (e: unknown) => setSaveError(errMsg(e, 'The record could not be saved.'));
@@ -192,7 +262,12 @@ function EditorForm({ id, record, canWrite }: { id: string; record?: Shareholder
   return (
     <div className="pb-24">
       <div className="border-b border-border px-6 pb-5 pt-6 md:px-10">
-        <Link href="/shareholders" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" data-testid="link-back"><ArrowLeft className="h-3.5 w-3.5" />Registry</Link>
+        <Link href="/shareholders" onClick={(event) => {
+          if (hasUnsavedChanges) {
+            event.preventDefault();
+            setPendingNavigation('/shareholders');
+          }
+        }} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" data-testid="link-back"><ArrowLeft className="h-3.5 w-3.5" />Registry</Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="text-[11px] uppercase tracking-[0.2em] text-accent">{isNew ? 'New record' : `Gen. ${record.generationNumber || '—'} · ${record.familyLine || 'No family line'}`}</div>
@@ -299,8 +374,8 @@ function EditorForm({ id, record, canWrite }: { id: string; record?: Shareholder
 
           <Section id="family" n={3} title="Family line">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Family line"><Input value={f.familyLine} onChange={(e) => set('familyLine', e.target.value)} maxLength={200} data-testid="input-family-line" /></Field>
-              <Field label="Generation number" hint="External ID"><Input value={f.generationNumber} onChange={(e) => set('generationNumber', e.target.value)} maxLength={100} className="font-mono" data-testid="input-generation" /></Field>
+              <Field label="Family line" required error={errors.familyLine}><Input value={f.familyLine} onChange={(e) => set('familyLine', e.target.value)} maxLength={200} required aria-invalid={Boolean(errors.familyLine)} data-testid="input-family-line" /></Field>
+              <Field label="Generation number" hint="External ID" required error={errors.generationNumber}><Input value={f.generationNumber} onChange={(e) => set('generationNumber', e.target.value)} maxLength={100} required aria-invalid={Boolean(errors.generationNumber)} className="font-mono" data-testid="input-generation" /></Field>
             </div>
           </Section>
 
@@ -366,16 +441,40 @@ function EditorForm({ id, record, canWrite }: { id: string; record?: Shareholder
             {saveError ? <span className="text-destructive" data-testid="text-save-error">{saveError}</span>
               : busy && !saving ? <span className="text-muted-foreground">Waiting for uploads to finish…</span>
               : dirty ? <span className="flex items-center gap-2 text-accent"><span className="h-1.5 w-1.5 rounded-full bg-accent" />Unsaved changes</span>
-              : <span className="text-muted-foreground">{isNew ? 'Fill in at least a name to create the record.' : 'All changes saved.'}</span>}
+              : <span className="text-muted-foreground">{isNew ? 'Name, Family Line, and Generation are required to create the record.' : 'All changes saved.'}</span>}
           </div>
           <div className="flex gap-2">
-            <Button type="button" variant="ghost" onClick={() => setLocation('/shareholders')} data-testid="button-cancel">Cancel</Button>
-            {canWrite && <Button type="button" onClick={save} disabled={busy || (!dirty && !isNew)} data-testid="button-save">
+            <Button type="button" variant="ghost" onClick={() => requestNavigation('/shareholders')} data-testid="button-cancel">Cancel</Button>
+            {canWrite && <Button type="button" onClick={() => save()} disabled={busy || (!dirty && !isNew)} data-testid="button-save">
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{isNew ? 'Create shareholder' : 'Save changes'}
             </Button>}
           </div>
         </div>
       </div>}
+      <AlertDialog open={pendingNavigation !== null} onOpenChange={(open) => {
+        if (!open && !saving) setPendingNavigation(null);
+      }}>
+        <AlertDialogContent data-testid="dialog-unsaved-changes">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Save your changes before leaving?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This shareholder record has unsaved changes. Save them before leaving, discard them, or stay on this form.
+              {hasPendingUploads && ' Wait for uploads to finish before saving or discarding.'}
+              {saveError && <span className="mt-2 block text-destructive">{saveError}</span>}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving} data-testid="button-stay-on-form">Stay on form</AlertDialogCancel>
+            <Button type="button" variant="outline" onClick={discardAndLeave} disabled={saving || hasPendingUploads} data-testid="button-discard-and-leave">
+              Discard changes
+            </Button>
+            <Button type="button" onClick={() => save(() => setPendingNavigation(null))} disabled={saving || hasPendingUploads} data-testid="button-save-and-leave">
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save and leave
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

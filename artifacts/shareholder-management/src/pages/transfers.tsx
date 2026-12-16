@@ -18,6 +18,7 @@ import { errMsg, nf } from '@/lib/format';
 import { LIVE, fmtDay, refreshRegistry } from '@/lib/registry-sync';
 import { sourceLabel } from '@/lib/transfer-sources';
 import { useCanWrite } from '@/lib/authorization';
+import { ExportExcelButton } from '@/components/export-excel-button';
 
 type Row = {
   key: string; href: string; status: 'Completed' | 'Pending' | 'Rejected';
@@ -93,7 +94,18 @@ function TransferHistory() {
 
   return (
     <div>
-      <PageHeader eyebrow="Registry" title="Transfer History" />
+      <PageHeader eyebrow="Registry" title="Transfer History" actions={<ExportExcelButton disabled={loading || error} data={{
+        title: 'Transfer History',
+        columns: ['Status', 'Transfer Date', 'Source Certificates', 'Recipient Certificate', 'Sender', 'Recipient', 'Share Class', 'Quantity', 'Reason', 'Documents', 'Record Type', 'Legacy ID', 'Link Status', 'Recorded'].map(label => ({ label, ...(label === 'Transfer Date' ? { format: 'date' as const } : {}) })),
+        rows: shown.map(r => [r.status, r.date, r.source, r.dest ?? '', r.fromName, r.toName, r.shareClass, r.quantity, r.reason, r.files,
+          r.imported ? 'Imported history (evidence only)' : r.key.startsWith('r-') ? 'Approval request' : 'Ledger transfer',
+          r.legacyId ?? '', r.imported ? r.linkStatus ?? '' : '', r.recorded]),
+        context: [`Search: ${q || 'None'}`, `Status: ${status}`, `Share class: ${cls}`,
+          `Sender: ${from === 'all' ? 'Any' : holders.find(([id]) => id === from)?.[1] ?? from}`,
+          `Recipient: ${to === 'all' ? 'Any' : holders.find(([id]) => id === to)?.[1] ?? to}`,
+          `From: ${start || 'Any date'}`, `To: ${end || 'Any date'}`, 'Sort: Transfer date descending, then recorded timestamp descending.',
+          'Imported history is evidence only. Pending and rejected requests do not change current balances.'],
+      }} />} />
       <div className="space-y-4 px-4 py-6 md:px-10">
         <ul className="w-full list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Company-wide transfers, including requests awaiting all configured sign-offs.</li>

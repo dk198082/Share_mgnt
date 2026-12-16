@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { errMsg, nf } from '@/lib/format';
 import { LIVE, fmtDay } from '@/lib/registry-sync';
+import { ExportExcelButton } from '@/components/export-excel-button';
 
 function Holder({ c }: { c: CertificateDirectoryEntry }) {
   if (c.currentHolderId) return <Link href={`/shareholders/${c.currentHolderId}`} className="text-accent hover:underline">{c.currentHolderName}</Link>;
@@ -41,7 +42,13 @@ export default function Certificates() {
 
   return (
     <div>
-      <PageHeader eyebrow="Registry" title="Certificates" />
+      <PageHeader eyebrow="Registry" title="Certificates" actions={<ExportExcelButton disabled={certs.isLoading || certs.isError} data={{
+        title: 'Certificates',
+        columns: ['Certificate', 'Share Class', 'Issue Date', 'Status', 'Current Holder', 'Original Holder', 'Remaining Shares', 'Original Shares', 'Transferred Shares', 'Successors'].map(label => ({ label, ...(label === 'Issue Date' ? { format: 'date' as const } : {}) })),
+        rows: shown.map(c => [c.id, c.shareClass, c.issueDate ?? null, c.status, c.currentHolderName ?? '', c.originalHolderName,
+          c.remainingQuantity, c.quantity, c.transferredQuantity, c.successors.map(s => `${s.certificateId} (${s.shareholderName}; ${s.quantity} shares)`).join('; ')]),
+        context: [`Search: ${q || 'None'}`, `Status: ${status}`, `Share class: ${cls}`, 'Sort: Share class, then certificate ID in numeric order.'],
+      }} />} />
       <div className="space-y-4 px-4 py-6 md:px-10">
         <ul className="w-full list-disc space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Every Common (C-) and Preferred (P-) certificate ever issued, including transferred and cancelled ones.</li>

@@ -18,6 +18,7 @@ import { errMsg, nf } from '@/lib/format';
 import { approvalTally, SignerList } from '@/components/approval-signers';
 import { LIVE, QUEUE_POLL, fmtDay, refreshRegistry } from '@/lib/registry-sync';
 import { useCanWrite } from '@/lib/authorization';
+import { ApprovalHistory } from '@/components/approval-history';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -25,7 +26,18 @@ export default function SignOffRequests() {
   const [, a] = useRoute('/sign-off-requests/:requestId');
   const [, b] = useRoute('/transfer-requests/:requestId');
   const id = a?.requestId ?? b?.requestId;
-  return id ? <RequestDetail key={id} id={id} /> : <MyQueue />;
+  return id ? <RequestDetail key={id} id={id} /> : <SignoffLists />;
+}
+
+function SignoffLists() {
+  const [view, setView] = useState<'queue' | 'history'>('queue');
+  return <div>
+    <div className="flex gap-2 border-b border-border px-4 py-3 md:px-10" aria-label="Sign-off views">
+      <Button variant={view === 'queue' ? 'default' : 'outline'} aria-pressed={view === 'queue'} onClick={() => setView('queue')} data-testid="button-signoff-queue">My pending requests</Button>
+      <Button variant={view === 'history' ? 'default' : 'outline'} aria-pressed={view === 'history'} onClick={() => setView('history')} data-testid="button-signoff-history">Approval history</Button>
+    </div>
+    {view === 'queue' ? <MyQueue /> : <ApprovalHistory />}
+  </div>;
 }
 
 function MyQueue() {
