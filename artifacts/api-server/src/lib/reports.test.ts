@@ -122,12 +122,30 @@ test("unsafe totals are rejected rather than silently rounded", () => {
   source.certificates[0].quantity = Number.MAX_SAFE_INTEGER;
   assert.throws(() => run("detailed-cap-table", source), ReportError);
 });
-test("missing transfer history or inconsistent effective dates cannot silently misstate ownership", () => {
+test("legacy transferred certificates without transfer rows still generate today's reports accurately", () => {
   const missing = fixture();
-  missing.transfers.pop();
-  assert.throws(() => run("detailed-cap-table", missing), ReportError);
+  missing.transfers.pop(); // C-2 has transferredQuantity 1 without a ledger transfer row
+  const cap = run("detailed-cap-table", missing);
+  assert.equal(cap.sheets[0].rows[2][2], 12);
+  assert.deepEqual(cap.sheets[1].rows.map(r => [r[1], r[3], r[4], r[5]]), [["Alpha", 7, 2, 9], ["Beta", 3, 0, 3]]);
+  const common = cap.sheets[2];
+  const c2 = common.rows.find(r => r[0] === "C-2")!;
+  assert.equal(c2[5], 3); // Shares Outstanding
+  assert.equal(c2[common.columns.findIndex(c => c.label === "Shares Transferred")], 1);
+  assert.equal(c2.at(-1), "Partially Transferred");
+  assert.ok(cap.notes.some(n => n.includes("legacy certificates reflect transferred shares")));
+  const tx = run("shareholder-transactions", missing);
+  const betaRows = tx.sheets[0].rows.filter(r => r[0] === "Beta");
+  assert.equal(betaRows.at(-1)![4], 3); // Running balance reconciles to actual holdings
+  assert.equal(betaRows.at(-1)![1], null); // No fabricated transfer date
+  assert.throws(() => run("detailed-cap-table", missing, { asOfDate: "2026-02-15" }), ReportError);
+  assert.doesNotThrow(() => run("shareholder-information", missing));
+});
+test("excess ledger transfers or inconsistent effective dates still fail explicitly", () => {
+  const excess = fixture();
+  excess.certificates[1].transferredQuantity = 0; // recorded transfer (1) exceeds stored transferredQuantity (0)
+  assert.throws(() => run("detailed-cap-table", excess), ReportError);
   const dated = fixture();
   dated.certificates[1].issueDate = "2026-01-15";
   assert.throws(() => run("shareholder-transactions", dated), ReportError);
-  assert.doesNotThrow(() => run("shareholder-information", missing));
 });

@@ -98,8 +98,10 @@ export function buildReport(
   }
   const certificateIndex = new Map(source.certificates.map(c => [c.id, c]));
   const allocationQuantity = (t: ReportTransfer, id: string) => transferSources(t).find(s => s.certificateId === id)?.quantity ?? 0;
-  if (source.certificates.some(c => c.transferredQuantity !== sum(source.transfers.map(t => allocationQuantity(t, c.id)))))
-    throw new ReportError("Certificate balances do not reconcile with transfer history. Resolve missing or inconsistent transfer records before running a ledger report.");
+  const recordedLedgerTransferred = (id: string) => sum(source.transfers.map(t => allocationQuantity(t, id)));
+  const unrecordedTransferred = (c: CertificateRow) => sum([c.transferredQuantity, -recordedLedgerTransferred(c.id)]);
+  if (source.certificates.some(c => c.transferredQuantity < 0 || c.transferredQuantity > c.quantity || unrecordedTransferred(c) < 0))
+    throw new ReportError("Certificate balances do not reconcile with recorded ledger transfers. Resolve inconsistent transfer records before running a ledger report.");
   if (source.transfers.some(t => {
     const to = certificateIndex.get(t.recipientCertificateId), allocations = transferSources(t);
     return !to || to.quantity !== t.quantity || to.shareholderId !== t.recipientId || to.shareClass !== t.shareClass ||
@@ -113,20 +115,24 @@ export function buildReport(
   }))
     throw new ReportError("Certificate issue dates and transfer dates do not reconcile. Resolve the dated ledger before running a financial report.");
   const relevantCertificates = source.certificates.filter(c => !input.shareholderId || c.shareholderId === input.shareholderId);
-  if (date !== today && relevantCertificates.some(c => !c.issueDate || c.status === "Cancelled"))
-    throw new ReportError("A historical report cannot be reconstructed reliably: some certificates lack an issue date or a recorded cancellation date. Choose today's date.");
+  if (date !== today && relevantCertificates.some(c => !c.issueDate || c.status === "Cancelled" || unrecordedTransferred(c) > 0))
+    throw new ReportError("A historical report cannot be reconstructed reliably: some certificates lack an issue date, cancellation date, or dated transfer records. Choose today's date.");
   const certificates = source.certificates.filter(c => !c.issueDate || c.issueDate <= date)
     .sort((a, b) => a.sequenceNumber - b.sequenceNumber || a.id.localeCompare(b.id));
   const included = new Set(certificates.map(c => c.id));
   const transfers = source.transfers.filter(isLedgerTransfer).filter(t => t.transferDate <= date && transferSources(t).every(s => included.has(s.certificateId)));
   if (relevantCertificates.some(c => !c.issueDate))
     notes.push("Undated issuances are included in today's balances; their effective timing is unknown. The transaction report lists these as undated opening issues, not as dated grants.");
+  if (relevantCertificates.some(c => unrecordedTransferred(c) > 0))
+    notes.push("Some legacy certificates reflect transferred shares without individual dated ledger transfer records. Today's balances use stored certificate transferred quantities, and the transaction report includes explicit undated legacy transfer-out adjustments.");
   if (relevantCertificates.some(c => c.status === "Cancelled"))
     notes.push("Cancelled certificates have zero current outstanding shares. Cancellation dates are not recorded; today's transaction report includes explicit undated cancellation adjustments after dated events.");
   // Certificate-level views use each source's allocation; shareholder events
   // below retain one aggregate transfer so the recipient is never counted twice.
   const outgoing = (id: string) => transfers.filter(t => allocationQuantity(t, id) > 0).map(t => ({ ...t, quantity: allocationQuantity(t, id) }));
-  const remaining = (c: CertificateRow) => c.status === "Cancelled" ? 0 : sum([c.quantity, -sum(outgoing(c.id).map(t => t.quantity))]);
+  const legacyTransferred = (c: CertificateRow) => date === today ? unrecordedTransferred(c) : 0;
+  const transferredQty = (c: CertificateRow) => sum([sum(outgoing(c.id).map(t => t.quantity)), legacyTransferred(c)]);
+  const remaining = (c: CertificateRow) => c.status === "Cancelled" ? 0 : sum([c.quantity, -transferredQty(c)]);
   if (certificates.some(c => remaining(c) < 0))
     throw new ReportError("The dated ledger contains transfers exceeding a certificate's issued shares. Correct the ledger before running this report.");
   const common = sum(certificates.filter(c => c.shareClass === "Common").map(remaining));
@@ -162,7 +168,7 @@ export function buildReport(
         rows: certificates.filter(c => c.shareClass === shareClass).map(c => {
           const h = byHolder.get(c.shareholderId), out = outgoing(c.id);
           const incoming = transfers.find(t => t.recipientCertificateId === c.id);
-          const transferred = sum(out.map(t => t.quantity)), balance = remaining(c);
+          const transferred = transferredQty(c), balance = remaining(c);
           const status = c.status === "Cancelled" ? "Cancelled" : balance === 0 ? "Transferred" : transferred ? "Partially Transferred" : "Outstanding";
           const values: Record<string, ReportCell> = {
             "Certificate ID": c.id, "Shareholder Name": text(h, "name"), "Shareholder External ID": externalId(h), "Issue Date": c.issueDate,
@@ -197,10 +203,17 @@ export function buildReport(
     events.push({ ...base, holderId: t.originatorId, delta: -t.quantity, event: `${t.quantity} ${t.shareClass} shares transferred out`, counterparty: t.recipientName });
     events.push({ ...base, holderId: t.recipientId, delta: t.quantity, event: `${t.quantity} ${t.shareClass} shares transferred in`, counterparty: t.originatorName });
   }
-  for (const c of certificates.filter(c => c.status === "Cancelled")) {
-    const amount = sum([c.quantity, -sum(outgoing(c.id).map(t => t.quantity))]);
-    events.push({ holderId: c.shareholderId, date: "undated", order: c.id, delta: -amount, event: "Cancellation — effective date not recorded",
+  for (const c of certificates.filter(c => legacyTransferred(c) > 0)) {
+    const amount = legacyTransferred(c);
+    events.push({ holderId: c.shareholderId, date: "undated", order: `2-${c.id}`, delta: -amount,
+      event: `${amount} ${c.shareClass} shares transferred out — legacy transfer date not recorded`,
       shareClass: c.shareClass, source: c.id, destination: "", counterparty: "", reason: "", price: null });
+  }
+  for (const c of certificates.filter(c => c.status === "Cancelled")) {
+    const amount = sum([c.quantity, -transferredQty(c)]);
+    if (amount > 0)
+      events.push({ holderId: c.shareholderId, date: "undated", order: `3-${c.id}`, delta: -amount, event: "Cancellation — effective date not recorded",
+        shareClass: c.shareClass, source: c.id, destination: "", counterparty: "", reason: "", price: null });
   }
   const rows: ReportCell[][] = [];
   for (const holder of selected) {

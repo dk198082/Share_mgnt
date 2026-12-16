@@ -49,8 +49,10 @@ async function saveRecord(req: import("express").Request, res: import("express")
   if (!parsed.success) { res.status(400).json({ error: "Check the required fields and share quantities." }); return; }
   const { ssn, ...input } = parsed.data;
   const name = input.name.trim();
-  if (!name || (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email))) {
-    res.status(400).json({ error: "Enter a name and a valid email address." }); return;
+  const familyLine = input.familyLine.trim();
+  const generationNumber = input.generationNumber.trim();
+  if (!name || !familyLine || !generationNumber || (input.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email))) {
+    res.status(400).json({ error: "Enter a name, family line, generation number, and a valid email address." }); return;
   }
   const today = new Date().toISOString().slice(0, 10);
   for (const date of [input.dateOfBirth, input.dateOfPassing]) {
@@ -85,10 +87,12 @@ async function saveRecord(req: import("express").Request, res: import("express")
   }
   const data = {
     email: "", dateOfBirth: "", dateOfPassing: "", address: "", phone: "",
-    familyLine: "", generationNumber: "", financialNotes: "", picturePath: "", documents: [],
+    financialNotes: "", picturePath: "", documents: [],
     ...input,
   };
   data.name = name;
+  data.familyLine = familyLine;
+  data.generationNumber = generationNumber;
   const id = req.method === "POST" ? randomUUID() : String(req.params.id);
   const row = await db.transaction(async (tx) => {
     const [previous] = req.method === "POST" ? [] : await tx.select().from(shareholdersTable).where(eq(shareholdersTable.id, id)).for("update");
