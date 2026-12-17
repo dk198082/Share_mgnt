@@ -39,23 +39,31 @@ app.use(
 );
 app.use(cors({ origin: false }));
 app.use(cookieParser());
-app.use(authMiddleware);
-app.use("/api", requireEditorForWrites);
-// XLSX bytes exist transiently in this bounded request only, never in logs or DB.
-app.use("/api/settings/data-import/analyze", requireEmployee, requireImportUpload, express.json({ limit: "8mb" }));
-app.use("/api/settings/transfer-history-import/analyze", requireEmployee, requireImportUpload, express.json({ limit: "8mb" }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Maintenance guard must run BEFORE authentication and authorization.
+// This ensures unauthenticated write requests also receive HTTP 503.
 app.use((req, res, next) => {
-  if (process.env.MAINTENANCE_READ_ONLY === "true" && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+  if (
+    process.env.MAINTENANCE_READ_ONLY === "true" &&
+    !["GET", "HEAD", "OPTIONS"].includes(req.method)
+  ) {
     res.set("Retry-After", "60");
     res.status(503).json({
       error: "Shareholder Management is temporarily read-only while its data is being copied. Please retry after the migration.",
     });
     return;
   }
+
   next();
 });
+
+app.use(authMiddleware);
+app.use("/api", requireEditorForWrites);
+
+// XLSX bytes exist transiently in this bounded request only, never in logs or DB.
+app.use("/api/settings/data-import/analyze", requireEmployee, requireImportUpload, express.json({ limit: "8mb" }));
+app.use("/api/settings/transfer-history-import/analyze", requireEmployee, requireImportUpload, express.json({ limit: "8mb" }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 // AZURE: no router mounted above 404s an unmatched path itself, so without
