@@ -1,6 +1,6 @@
-import express, { type Express } from "express";
 import path from "node:path";
 import fs from "node:fs";
+import express, { type Express } from "express";
 import { IdentityLookupError } from "./lib/identity-lookup";
 import cors from "cors";
 import pinoHttp from "pino-http";
