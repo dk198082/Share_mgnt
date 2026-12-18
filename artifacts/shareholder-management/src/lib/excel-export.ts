@@ -49,7 +49,7 @@ export async function exportWorkbook(spec: ExcelExport, generatedAt = new Date()
     ...spec.context,
     'Only the filtered records shown in the application are exported, in their displayed order.',
     'This is a downloaded snapshot, not a live connection. Confidential — authorized employee use only.',
-    'SSNs, private document links, signature images, and authentication credentials are excluded.',
+    'Full SSNs, private document links, signature images, and authentication credentials are excluded (SSNs appear masked only).',
     'Text and identifiers are literal strings, never executable formulas. Dates use yyyy-mm-dd.',
   ].forEach(note => { notes.addRow([note]); });
   return book.xlsx.writeBuffer();

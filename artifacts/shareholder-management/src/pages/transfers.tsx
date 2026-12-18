@@ -21,26 +21,43 @@ import { useCanWrite } from '@/lib/authorization';
 import { ExportExcelButton } from '@/components/export-excel-button';
 
 type Row = {
-  key: string; href: string; status: 'Completed' | 'Pending' | 'Rejected';
+  key: string; recordId: string; href: string; status: 'Completed' | 'Pending' | 'Rejected';
   date: string; recorded: string; shareClass: string; quantity: number;
   fromId: string | null; fromName: string; toId: string | null; toName: string;
-  source: string; dest: string | null; reason: string; files: number;
+  sourceCertificateId: string; source: string; sourceBreakdown: string; dest: string | null;
+  reason: string; pricePerShare: string; files: number; fileNames: string;
   imported?: boolean; legacyId?: string | null; linkStatus?: string;
+  sourceCertificateLinkId?: string | null; recipientCertificateLinkId?: string | null;
+  sourceFilename?: string | null; importedByName?: string | null;
+  evidenceReference?: string; groupId?: string;
 };
 
+const formatSources = (primary: string, sources?: { certificateId: string; quantity: number }[] | null) =>
+  sources?.length ? sources.map((s) => `${s.certificateId} (${s.quantity})`).join('; ') : primary;
+
 const fromTransfer = (t: ShareTransfer): Row => ({
-  key: `t-${t.id}`, href: `/transfers/${t.id}`, status: 'Completed', date: t.transferDate, recorded: t.createdAt,
+  key: `t-${t.id}`, recordId: t.id, href: `/transfers/${t.id}`, status: 'Completed', date: t.transferDate, recorded: t.createdAt,
   shareClass: t.shareClass ?? 'Unknown', quantity: t.quantity, fromId: t.originatorId, fromName: t.originatorName || 'Name not supplied',
-  toId: t.recipientId, toName: t.recipientName, source: sourceLabel(t.sourceCertificateId, t.sources), dest: t.recipientCertificateId,
-  reason: t.reason, files: t.attachments?.length ?? 0,
+  toId: t.recipientId, toName: t.recipientName,
+  sourceCertificateId: t.sourceCertificateId, source: sourceLabel(t.sourceCertificateId, t.sources),
+  sourceBreakdown: formatSources(t.sourceCertificateId, t.sources), dest: t.recipientCertificateId,
+  reason: t.reason, pricePerShare: t.pricePerShare ?? '', files: t.attachments?.length ?? 0,
+  fileNames: (t.attachments ?? []).map((d) => d.name).join('; '),
   imported: t.recordKind === 'imported', legacyId: t.legacyTransferId,
+  sourceCertificateLinkId: t.sourceCertificateLinkId ?? null,
+  recipientCertificateLinkId: t.recipientCertificateLinkId ?? null,
+  sourceFilename: t.sourceFilename ?? null, importedByName: t.importedByName ?? null,
+  evidenceReference: t.evidenceReference ?? '', groupId: t.groupId ?? '',
   linkStatus: t.sourceCertificateLinkId && t.recipientCertificateLinkId ? 'Linked' : t.sourceCertificateLinkId || t.recipientCertificateLinkId ? 'Partially linked' : 'Unlinked',
 });
 const fromRequest = (r: TransferRequest): Row => ({
-  key: `r-${r.id}`, href: r.completedTransferId ? `/transfers/${r.completedTransferId}` : `/sign-off-requests/${r.id}`,
+  key: `r-${r.id}`, recordId: r.id, href: r.completedTransferId ? `/transfers/${r.completedTransferId}` : `/sign-off-requests/${r.id}`,
   status: r.status, date: r.input.transferDate, recorded: r.createdAt, shareClass: r.shareClass, quantity: r.input.quantity,
   fromId: r.originatorId, fromName: r.originatorName, toId: r.recipientId, toName: r.recipientName,
-  source: sourceLabel(r.sourceCertificateId, r.input.sources), dest: r.recipientCertificateId, reason: r.input.reason ?? '', files: r.input.attachments?.length ?? 0,
+  sourceCertificateId: r.sourceCertificateId, source: sourceLabel(r.sourceCertificateId, r.input.sources),
+  sourceBreakdown: formatSources(r.sourceCertificateId, r.input.sources), dest: r.recipientCertificateId,
+  reason: r.input.reason ?? '', pricePerShare: r.input.pricePerShare ?? '', files: r.input.attachments?.length ?? 0,
+  fileNames: (r.input.attachments ?? []).map((d) => d.name).join('; '),
 });
 
 export default function Transfers() {
@@ -96,10 +113,26 @@ function TransferHistory() {
     <div>
       <PageHeader eyebrow="Registry" title="Transfer History" actions={<ExportExcelButton disabled={loading || error} data={{
         title: 'Transfer History',
-        columns: ['Status', 'Transfer Date', 'Source Certificates', 'Recipient Certificate', 'Sender', 'Recipient', 'Share Class', 'Quantity', 'Reason', 'Documents', 'Record Type', 'Legacy ID', 'Link Status', 'Recorded'].map(label => ({ label, ...(label === 'Transfer Date' ? { format: 'date' as const } : {}) })),
-        rows: shown.map(r => [r.status, r.date, r.source, r.dest ?? '', r.fromName, r.toName, r.shareClass, r.quantity, r.reason, r.files,
+        columns: [
+          { label: 'Record ID' }, { label: 'Record Type' }, { label: 'Status' }, { label: 'Transfer Date', format: 'date' },
+          { label: 'Source Certificate ID' }, { label: 'Source Breakdown' }, { label: 'Recipient Certificate ID' },
+          { label: 'Sender ID' }, { label: 'Sender' }, { label: 'Recipient ID' }, { label: 'Recipient' },
+          { label: 'Share Class' }, { label: 'Quantity', format: 'number' }, { label: 'Price Per Share' },
+          { label: 'Reason' }, { label: 'Documents Count', format: 'number' }, { label: 'Document Names' },
+          { label: 'Source Certificate Link ID' }, { label: 'Recipient Certificate Link ID' },
+          { label: 'Link Status' }, { label: 'Legacy Transfer ID' }, { label: 'Import Source File' },
+          { label: 'Imported By' }, { label: 'Evidence Reference' }, { label: 'Transfer Group ID' }, { label: 'Recorded' },
+        ],
+        rows: shown.map(r => [
+          r.recordId,
           r.imported ? 'Imported history (evidence only)' : r.key.startsWith('r-') ? 'Approval request' : 'Ledger transfer',
-          r.legacyId ?? '', r.imported ? r.linkStatus ?? '' : '', r.recorded]),
+          r.status, r.date, r.sourceCertificateId, r.sourceBreakdown, r.dest ?? '',
+          r.fromId ?? '', r.fromName, r.toId ?? '', r.toName,
+          r.shareClass, r.quantity, r.pricePerShare, r.reason, r.files, r.fileNames,
+          r.sourceCertificateLinkId ?? '', r.recipientCertificateLinkId ?? '',
+          r.imported ? r.linkStatus ?? '' : '', r.legacyId ?? '', r.sourceFilename ?? '',
+          r.importedByName ?? '', r.evidenceReference ?? '', r.groupId ?? '', r.recorded,
+        ]),
         context: [`Search: ${q || 'None'}`, `Status: ${status}`, `Share class: ${cls}`,
           `Sender: ${from === 'all' ? 'Any' : holders.find(([id]) => id === from)?.[1] ?? from}`,
           `Recipient: ${to === 'all' ? 'Any' : holders.find(([id]) => id === to)?.[1] ?? to}`,

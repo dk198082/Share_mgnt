@@ -1,0 +1,24 @@
+Name	External ID	email sent	response	Routing Number	Last 4 Digits of Bank Account	Account Type	2023 Check/EFT(ACH/Direct Deposit)	Comments	Financial Institution	New Routing Number	New Account Number	New Account Type	Phone Number
+Adeline Rose Cunningham	62220	yes	yes	314074269	0712	Checking	Check						206- 484-7555
+Alexandria Dowdy	33110	bounced					Check						
+Allison S. Klinar	61220	yes	yes	53906041	4516	Savings	EFT	email may change					
+Alyson Leigh Jetton	22310	yes		256074974	4555	Checking	EFT						
+Andrew Millane	42310	bounced					Check						
+Anna Buckley Lavelle	34220	yes		31309123	6821	Savings	EFT						
+Ariella Davia Dowdy	33122	bounced											267- 984-0705
+Barbara H. Morris Living Trust Dated September 28, 2005	61010	yes	yes				Check	wants to update to direct deposit	Navy Federal Credit Union		Kathy has info		757-253-5634
+Barbara H. Morris, Trustee, GST Trust U/W FBO Barbara H. Morris	61020	yes	yes				Check	wants to update to direct deposit	Navy Federal Credit Union		Kathy has info		757-253-5634
+Brandi Leigh Gerow	22320	yes	yes				Check						
+Brian M. Willard	31300	yes	yes	31000053	8836	Checking	EFT						610-253-2968
+Cameron C. Keene c/o Mr. C. Keene	41320	yes	yes				Check	wants to update to direct deposit	Wells Fargo	121042882	1385153794	Checking	661-816-7435
+Cameron Leh		yes	yes				Check						908- 455-1301
+Candice E. Wierzbowski	11110	yes	yes				Check						
+Caroline Ruth	23130	yes	yes	53100737	1998	Checking							980-210-7771
+Chantal Millane	42120	yes	yes				Check						720-684-9444
+Charles Robert Tait III	32100	yes	yes	36001808	3897	Checking	EFT						267- 767-1905
+Charlotte M. Millane	43210	yes	yes				Check	change to direct deposit to match matt millane		314074269	6952	Checking	202-906-9439
+Christina E. Helling	11210	yes	yes	107002192	7578	Checking	EFT						610-451-2491
+Christopher Keene Insurance Services	41300	yes	yes	122242791	2323	Checking	EFT	wants to change banking info	Citizens Business Bank	122234149	O571102390	Checking	661-816-7386
+Courtney D. Wiles	61120	yes		256074974	8375	Savings	EFT						
+Courtney Lynn Webster	32210	yes	yes	71174431	6396	Checking	EFT	wants to change banking info	Capital One	O31176110	36228241820	Checking	267-885-8537
+C Robert Tait IV	32110	yes	yes	36001808	8795	Checking	EFT						215- 850-7964

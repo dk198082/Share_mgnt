@@ -44,9 +44,22 @@ export default function Certificates() {
     <div>
       <PageHeader eyebrow="Registry" title="Certificates" actions={<ExportExcelButton disabled={certs.isLoading || certs.isError} data={{
         title: 'Certificates',
-        columns: ['Certificate', 'Share Class', 'Issue Date', 'Status', 'Current Holder', 'Original Holder', 'Remaining Shares', 'Original Shares', 'Transferred Shares', 'Successors'].map(label => ({ label, ...(label === 'Issue Date' ? { format: 'date' as const } : {}) })),
-        rows: shown.map(c => [c.id, c.shareClass, c.issueDate ?? null, c.status, c.currentHolderName ?? '', c.originalHolderName,
-          c.remainingQuantity, c.quantity, c.transferredQuantity, c.successors.map(s => `${s.certificateId} (${s.shareholderName}; ${s.quantity} shares)`).join('; ')]),
+        columns: [
+          { label: 'Certificate ID' }, { label: 'Share Class' }, { label: 'Status' }, { label: 'Issue Date', format: 'date' },
+          { label: 'Original Shares', format: 'number' }, { label: 'Remaining Shares', format: 'number' },
+          { label: 'Transferred Shares', format: 'number' }, { label: 'Vesting Schedule' },
+          { label: 'Fully Diluted Shares', format: 'number' }, { label: '% Fully Diluted', format: 'number' },
+          { label: 'Current Holder ID' }, { label: 'Current Holder' }, { label: 'Original Holder ID' },
+          { label: 'Original Holder' }, { label: 'Successors' }, { label: 'Recorded' },
+        ],
+        rows: shown.map(c => [
+          c.id, c.shareClass, c.status, c.issueDate ?? null,
+          c.quantity, c.remainingQuantity, c.transferredQuantity, c.vestingSchedule,
+          c.fullyDiluted, c.percentFullyDiluted,
+          c.currentHolderId ?? '', c.currentHolderName ?? '', c.originalHolderId, c.originalHolderName,
+          c.successors.map(s => `${s.certificateId} (${s.shareholderName}; ${s.quantity} shares)`).join('; '),
+          c.createdAt,
+        ]),
         context: [`Search: ${q || 'None'}`, `Status: ${status}`, `Share class: ${cls}`, 'Sort: Share class, then certificate ID in numeric order.'],
       }} />} />
       <div className="space-y-4 px-4 py-6 md:px-10">

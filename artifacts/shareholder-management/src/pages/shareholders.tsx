@@ -69,12 +69,28 @@ export default function Shareholders() {
         actions={<div className="flex flex-wrap items-center gap-2">
           <ExportExcelButton disabled={isLoading || isError} data={{
             title: 'Shareholders',
-            columns: ['Shareholder', 'Email', 'Family Line', 'Gen.', 'Classes', 'Common Shares', 'Preferred Shares', 'Total Shares', 'Documents', 'Updated'].map(label => ({ label })),
+            columns: [
+              { label: 'Shareholder ID' }, { label: 'Shareholder' }, { label: 'Email' }, { label: 'Phone' },
+              { label: 'Address' }, { label: 'Date of Birth', format: 'date' }, { label: 'Date of Passing', format: 'date' },
+              { label: 'SSN (Masked)' }, { label: 'Family Line' }, { label: 'Generation Number (External ID)' },
+              { label: 'Financial Notes' }, { label: 'Has Profile Photo' }, { label: 'Classes' },
+              { label: 'Common Shares', format: 'number' }, { label: 'Preferred Shares', format: 'number' },
+              { label: 'Total Shares', format: 'number' }, { label: 'Certificates' },
+              { label: 'Documents Count', format: 'number' }, { label: 'Document Names' }, { label: 'Updated' },
+            ],
             rows: sorted.map(s => {
               const holdings = sharesByClass(s.shares);
-              return [s.name, s.email ?? '', s.familyLine ?? '', s.generationNumber ?? '',
-                holdings.map(h => h.shareClass).join('; '), holdings.find(h => h.shareClass === 'Common')?.quantity ?? 0,
-                holdings.find(h => h.shareClass === 'Preferred')?.quantity ?? 0, totalShares(s.shares), s.documents.length, s.updatedAt];
+              return [
+                s.id, s.name, s.email ?? '', s.phone ?? '', s.address ?? '',
+                s.dateOfBirth || null, s.dateOfPassing || null, s.ssnMasked ?? '',
+                s.familyLine ?? '', s.generationNumber ?? '', s.financialNotes ?? '',
+                s.picturePath ? 'Yes' : 'No', holdings.map(h => h.shareClass).join('; '),
+                holdings.find(h => h.shareClass === 'Common')?.quantity ?? 0,
+                holdings.find(h => h.shareClass === 'Preferred')?.quantity ?? 0,
+                totalShares(s.shares),
+                s.shares.map(h => [h.certificateNumber, h.shareClass, `${h.quantity} shares`].filter(Boolean).join(' · ')).join('; '),
+                s.documents.length, s.documents.map(d => d.name).join('; '), s.updatedAt,
+              ];
             }),
             context: [`Search: ${q || 'None'}`, `Family Line: ${line === ALL ? 'All' : line}`, `Share class: ${cls === ALL ? 'All' : cls}`,
               `Sort: ${sort.key}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`, 'Share quantities are current outstanding holdings.'],
